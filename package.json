@@ -1,4 +1,5 @@
 {
+  "name": "starko",
   "private": true,
   "type": "module",
   "devDependencies": {
