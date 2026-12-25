@@ -1,0 +1,318 @@
+{
+  "version": 4,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "count",
+      "init": {
+        "number": 0
+      }
+    },
+    {
+      "kind": "let",
+      "name": "items",
+      "init": {
+        "array": [
+          {
+            "number": 1
+          },
+          {
+            "number": 2
+          }
+        ]
+      }
+    },
+    {
+      "kind": "let",
+      "name": "show",
+      "init": {
+        "bool": true
+      }
+    }
+  ],
+  "root": {
+    "styled": {
+      "class": "flex-1 items-center justify-center gap-2",
+      "host": {
+        "view": [
+          {
+            "text": [
+              {
+                "literal": "Count: "
+              },
+              {
+                "value": {
+                  "read": "count"
+                }
+              }
+            ]
+          },
+          {
+            "button": {
+              "title": [
+                {
+                  "value": {
+                    "string": "+2"
+                  }
+                }
+              ],
+              "actions": [
+                {
+                  "target": "count",
+                  "value": {
+                    "increment": "count"
+                  }
+                },
+                {
+                  "target": "count",
+                  "value": {
+                    "increment": "count"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "button": {
+              "title": [
+                {
+                  "value": {
+                    "string": "Toggle"
+                  }
+                }
+              ],
+              "actions": [
+                {
+                  "target": "show",
+                  "value": {
+                    "not": {
+                      "read": "show"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "button": {
+              "title": [
+                {
+                  "value": {
+                    "string": "Add"
+                  }
+                }
+              ],
+              "actions": [
+                {
+                  "target": "items",
+                  "value": {
+                    "array": [
+                      {
+                        "spread": {
+                          "read": "items"
+                        }
+                      },
+                      {
+                        "add": [
+                          {
+                            "length": {
+                              "read": "items"
+                            }
+                          },
+                          {
+                            "number": 1
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "button": {
+              "title": [
+                {
+                  "value": {
+                    "string": "Remove"
+                  }
+                }
+              ],
+              "actions": [
+                {
+                  "target": "items",
+                  "value": {
+                    "slice": [
+                      {
+                        "read": "items"
+                      },
+                      {
+                        "number": 0
+                      },
+                      {
+                        "sub": [
+                          {
+                            "number": 0
+                          },
+                          {
+                            "number": 1
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "button": {
+              "title": [
+                {
+                  "value": {
+                    "string": "Swap"
+                  }
+                }
+              ],
+              "actions": [
+                {
+                  "target": "items",
+                  "value": {
+                    "array": [
+                      {
+                        "number": 2
+                      },
+                      {
+                        "number": 1
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "test": {
+                "read": "show"
+              },
+              "body": [
+                {
+                  "text": [
+                    {
+                      "literal": "Rows: "
+                    },
+                    {
+                      "value": {
+                        "length": {
+                          "read": "items"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "for": {
+                    "params": [
+                      "item",
+                      "i"
+                    ],
+                    "source": {
+                      "read": "items"
+                    },
+                    "body": [
+                      {
+                        "styled": {
+                          "class": "flex-row gap-2",
+                          "host": {
+                            "view": [
+                              {
+                                "text": [
+                                  {
+                                    "value": {
+                                      "read": "i"
+                                    }
+                                  },
+                                  {
+                                    "literal": ": "
+                                  },
+                                  {
+                                    "value": {
+                                      "read": "item"
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "button": {
+                                  "title": [
+                                    {
+                                      "value": {
+                                        "add": [
+                                          {
+                                            "string": "Pick "
+                                          },
+                                          {
+                                            "read": "item"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ],
+                                  "actions": [
+                                    {
+                                      "target": "count",
+                                      "value": {
+                                        "read": "item"
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "if": {
+                                  "test": {
+                                    "eq": [
+                                      {
+                                        "read": "count"
+                                      },
+                                      {
+                                        "read": "item"
+                                      }
+                                    ]
+                                  },
+                                  "body": [
+                                    {
+                                      "text": [
+                                        {
+                                          "literal": "Selected"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "text": [
+              {
+                "literal": "End"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "modules": {}
+}

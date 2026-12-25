@@ -1,0 +1,11 @@
+<let/unused=7/>
+<let/count=0/>
+<const/doubled=count * 2/>
+<const/dead=doubled + unused/>
+<const/alsoDead=dead * 3/>
+<const/alias=doubled/>
+
+<View>
+  <Text>${alias + 1}</Text>
+  <Button onPress(){ count++ }>+1</Button>
+</View>

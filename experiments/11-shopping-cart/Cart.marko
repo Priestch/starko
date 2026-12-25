@@ -1,0 +1,41 @@
+<let/items=[
+  { name: "机械键盘", price: 399, qty: 1 },
+  { name: "显示器", price: 1299, qty: 2 }
+]/>
+<const/total=sum(items, item => item.price * item.qty)/>
+<const/count=items.length/>
+
+<View class="flex-1 justify-center gap-4 bg-background p-6">
+  <View class="items-center gap-1">
+    <Text class="text-center text-2xl font-bold">实验 11 · 购物车</Text>
+    <Text class="text-sm text-muted-foreground">对象、派生总额与每行组件</Text>
+  </View>
+
+  <if=(items.length === 0)>
+    <Text class="self-center text-muted-foreground">购物车空空如也</Text>
+  </if>
+
+  <for|item, i| of=items>
+    <View class="flex-row items-center gap-2 rounded-xl bg-card p-3">
+      <cart-item item=item/>
+      <Button class="rounded-lg bg-primary px-3 py-2" onPress(){
+        items = [...items.slice(0, i), { ...items[i], qty: items[i].qty + 1 }, ...items.slice(i + 1, items.length)]
+      }>+</Button>
+      <Button class="rounded-lg bg-primary px-3 py-2" onPress(){
+        items = [...items.slice(0, i), { ...items[i], qty: items[i].qty - 1 }, ...items.slice(i + 1, items.length)]
+      }>−</Button>
+      <Button class="rounded-lg bg-primary px-3 py-2" onPress(){
+        items = [...items.slice(0, i), ...items.slice(i + 1, items.length)]
+      }>✕</Button>
+    </View>
+  </for>
+
+  <View class="flex-row items-center justify-between rounded-xl bg-muted p-4">
+    <Text class="text-muted-foreground">共 ${count} 件</Text>
+    <Text class="text-xl font-bold">合计 ¥${total}</Text>
+  </View>
+
+  <Button class="self-center rounded-lg bg-primary px-4 py-2" onPress(){
+    items = [...items, { name: "鼠标垫", price: 49, qty: 1 }]
+  }>加一件鼠标垫</Button>
+</View>

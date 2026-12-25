@@ -1,0 +1,13 @@
+{
+  "name": "props-forwarding",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node run.mjs" },
+  "devDependencies": {
+    "@marko/compiler": "5.46.0",
+    "@marko/runtime-tags": "6.6.0",
+    "jsdom": "29.1.1",
+    "rolldown": "1.2.11"
+  }
+}

@@ -1,0 +1,178 @@
+{
+  "version": 1,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "a",
+      "init": {
+        "number": 1
+      }
+    },
+    {
+      "kind": "let",
+      "name": "b",
+      "init": {
+        "number": 10
+      }
+    },
+    {
+      "kind": "const",
+      "name": "sum",
+      "init": {
+        "add": [
+          {
+            "read": "a"
+          },
+          {
+            "read": "b"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "let",
+      "name": "seen",
+      "init": {
+        "number": 0
+      }
+    }
+  ],
+  "root": {
+    "view": [
+      {
+        "text": [
+          {
+            "literal": "Sum: "
+          },
+          {
+            "value": {
+              "read": "sum"
+            }
+          }
+        ]
+      },
+      {
+        "text": [
+          {
+            "literal": "Seen: "
+          },
+          {
+            "value": {
+              "read": "seen"
+            }
+          }
+        ]
+      },
+      {
+        "text": [
+          {
+            "literal": "Double: "
+          },
+          {
+            "value": {
+              "mul": [
+                {
+                  "read": "sum"
+                },
+                {
+                  "number": 2
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "button": {
+          "title": "Batch",
+          "actions": [
+            {
+              "target": "b",
+              "value": {
+                "add": [
+                  {
+                    "read": "b"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            },
+            {
+              "target": "a",
+              "value": {
+                "add": [
+                  {
+                    "read": "a"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            },
+            {
+              "target": "a",
+              "value": {
+                "add": [
+                  {
+                    "read": "a"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            },
+            {
+              "target": "seen",
+              "value": {
+                "read": "sum"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "button": {
+          "title": "Balance",
+          "actions": [
+            {
+              "target": "b",
+              "value": {
+                "add": [
+                  {
+                    "read": "b"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            },
+            {
+              "target": "a",
+              "value": {
+                "sub": [
+                  {
+                    "read": "a"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            },
+            {
+              "target": "seen",
+              "value": {
+                "read": "sum"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

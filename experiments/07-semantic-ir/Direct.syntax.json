@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "count",
+      "init": {
+        "number": 0
+      }
+    }
+  ],
+  "root": {
+    "view": [
+      {
+        "text": [
+          {
+            "value": {
+              "add": [
+                {
+                  "mul": [
+                    {
+                      "read": "count"
+                    },
+                    {
+                      "number": 2
+                    }
+                  ]
+                },
+                {
+                  "number": 1
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "button": {
+          "title": "+1",
+          "actions": [
+            {
+              "target": "count",
+              "value": {
+                "add": [
+                  {
+                    "read": "count"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

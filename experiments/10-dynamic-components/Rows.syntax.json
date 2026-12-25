@@ -1,0 +1,270 @@
+{
+  "version": 4,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "items",
+      "init": {
+        "array": [
+          {
+            "number": 1
+          },
+          {
+            "number": 2
+          }
+        ]
+      }
+    }
+  ],
+  "root": {
+    "styled": {
+      "class": "flex-1 justify-center gap-4 bg-background p-6",
+      "host": {
+        "view": [
+          {
+            "styled": {
+              "class": "items-center gap-1",
+              "host": {
+                "view": [
+                  {
+                    "styled": {
+                      "class": "self-center text-center text-2xl font-bold",
+                      "host": {
+                        "text": [
+                          {
+                            "literal": "实验 10 · 每行独立实例"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "styled": {
+                      "class": "text-sm text-muted-foreground",
+                      "host": {
+                        "text": [
+                          {
+                            "literal": "状态属于行，不属于数据"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "styled": {
+              "class": "flex-row gap-2",
+              "host": {
+                "view": [
+                  {
+                    "button": {
+                      "title": [
+                        {
+                          "literal": "Add row"
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "target": "items",
+                          "value": {
+                            "array": [
+                              {
+                                "spread": {
+                                  "read": "items"
+                                }
+                              },
+                              {
+                                "add": [
+                                  {
+                                    "length": {
+                                      "read": "items"
+                                    }
+                                  },
+                                  {
+                                    "number": 1
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "class": "flex-1 rounded-lg bg-primary px-3 py-2"
+                    }
+                  },
+                  {
+                    "button": {
+                      "title": [
+                        {
+                          "literal": "Remove row"
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "target": "items",
+                          "value": {
+                            "slice": [
+                              {
+                                "read": "items"
+                              },
+                              {
+                                "number": 0
+                              },
+                              {
+                                "sub": [
+                                  {
+                                    "number": 0
+                                  },
+                                  {
+                                    "number": 1
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "class": "flex-1 rounded-lg bg-primary px-3 py-2"
+                    }
+                  },
+                  {
+                    "button": {
+                      "title": [
+                        {
+                          "literal": "Swap"
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "target": "items",
+                          "value": {
+                            "array": [
+                              {
+                                "number": 2
+                              },
+                              {
+                                "number": 1
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "class": "flex-1 rounded-lg bg-primary px-3 py-2"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "for": {
+              "params": [
+                "x"
+              ],
+              "source": {
+                "read": "items"
+              },
+              "body": [
+                {
+                  "styled": {
+                    "class": "flex-row items-center gap-3 rounded-xl bg-muted p-3",
+                    "host": {
+                      "view": [
+                        {
+                          "styled": {
+                            "class": "w-8 self-center text-center text-xl font-bold",
+                            "host": {
+                              "text": [
+                                {
+                                  "value": {
+                                    "read": "x"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "instance": {
+                            "tag": "counter-card",
+                            "title": "Card"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "modules": {
+    "counter-card": {
+      "declarations": [
+        {
+          "kind": "let",
+          "name": "selected",
+          "init": {
+            "number": 0
+          }
+        }
+      ],
+      "root": {
+        "styled": {
+          "class": "flex-1 flex-row items-center gap-4 rounded-xl bg-card p-4",
+          "host": {
+            "view": [
+              {
+                "styled": {
+                  "class": "flex-1 text-2xl font-bold",
+                  "host": {
+                    "text": [
+                      {
+                        "input": "title"
+                      },
+                      {
+                        "literal": ": "
+                      },
+                      {
+                        "value": {
+                          "read": "selected"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "button": {
+                  "title": [
+                    {
+                      "input": "title"
+                    },
+                    {
+                      "literal": "+1"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "target": "selected",
+                      "value": {
+                        "increment": "selected"
+                      }
+                    }
+                  ],
+                  "class": "rounded-lg bg-primary px-4 py-2"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+<let/a=1/>
+<let/b=10/>
+<const/sum=a + b/>
+<let/seen=0/>
+
+<View>
+  <Text>Sum: ${sum}</Text>
+  <Text>Seen: ${seen}</Text>
+  <Text>Double: ${sum * 2}</Text>
+  <Button onPress(){ b++; a++; a++; seen = sum }>Batch</Button>
+  <Button onPress(){ b++; a = a - 1; seen = sum }>Balance</Button>
+</View>

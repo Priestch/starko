@@ -1,0 +1,669 @@
+{
+  "version": 4,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "items",
+      "init": {
+        "array": [
+          {
+            "object": [
+              {
+                "key": "name",
+                "value": {
+                  "string": "机械键盘"
+                }
+              },
+              {
+                "key": "price",
+                "value": {
+                  "number": 399
+                }
+              },
+              {
+                "key": "qty",
+                "value": {
+                  "number": 1
+                }
+              }
+            ]
+          },
+          {
+            "object": [
+              {
+                "key": "name",
+                "value": {
+                  "string": "显示器"
+                }
+              },
+              {
+                "key": "price",
+                "value": {
+                  "number": 1299
+                }
+              },
+              {
+                "key": "qty",
+                "value": {
+                  "number": 2
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "const",
+      "name": "total",
+      "init": {
+        "sum": [
+          {
+            "read": "items"
+          },
+          "item",
+          {
+            "mul": [
+              {
+                "member": [
+                  {
+                    "local": "item"
+                  },
+                  "price"
+                ]
+              },
+              {
+                "member": [
+                  {
+                    "local": "item"
+                  },
+                  "qty"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "const",
+      "name": "count",
+      "init": {
+        "length": {
+          "read": "items"
+        }
+      }
+    }
+  ],
+  "root": {
+    "styled": {
+      "class": "flex-1 justify-center gap-4 bg-background p-6",
+      "host": {
+        "view": [
+          {
+            "styled": {
+              "class": "items-center gap-1",
+              "host": {
+                "view": [
+                  {
+                    "styled": {
+                      "class": "text-center text-2xl font-bold",
+                      "host": {
+                        "text": [
+                          {
+                            "literal": "实验 11 · 购物车"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "styled": {
+                      "class": "text-sm text-muted-foreground",
+                      "host": {
+                        "text": [
+                          {
+                            "literal": "对象、派生总额与每行组件"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "test": {
+                "eq": [
+                  {
+                    "length": {
+                      "read": "items"
+                    }
+                  },
+                  {
+                    "number": 0
+                  }
+                ]
+              },
+              "body": [
+                {
+                  "styled": {
+                    "class": "self-center text-muted-foreground",
+                    "host": {
+                      "text": [
+                        {
+                          "literal": "购物车空空如也"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "for": {
+              "params": [
+                "item",
+                "i"
+              ],
+              "source": {
+                "read": "items"
+              },
+              "body": [
+                {
+                  "styled": {
+                    "class": "flex-row items-center gap-2 rounded-xl bg-card p-3",
+                    "host": {
+                      "view": [
+                        {
+                          "instance": {
+                            "tag": "cart-item",
+                            "item": {
+                              "read": "item"
+                            }
+                          }
+                        },
+                        {
+                          "button": {
+                            "title": [
+                              {
+                                "literal": "+"
+                              }
+                            ],
+                            "actions": [
+                              {
+                                "target": "items",
+                                "value": {
+                                  "array": [
+                                    {
+                                      "spread": {
+                                        "slice": [
+                                          {
+                                            "read": "items"
+                                          },
+                                          {
+                                            "number": 0
+                                          },
+                                          {
+                                            "read": "i"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "object": [
+                                        {
+                                          "spread": {
+                                            "index": [
+                                              {
+                                                "read": "items"
+                                              },
+                                              {
+                                                "read": "i"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        {
+                                          "key": "qty",
+                                          "value": {
+                                            "add": [
+                                              {
+                                                "member": [
+                                                  {
+                                                    "index": [
+                                                      {
+                                                        "read": "items"
+                                                      },
+                                                      {
+                                                        "read": "i"
+                                                      }
+                                                    ]
+                                                  },
+                                                  "qty"
+                                                ]
+                                              },
+                                              {
+                                                "number": 1
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "spread": {
+                                        "slice": [
+                                          {
+                                            "read": "items"
+                                          },
+                                          {
+                                            "add": [
+                                              {
+                                                "read": "i"
+                                              },
+                                              {
+                                                "number": 1
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "length": {
+                                              "read": "items"
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ],
+                            "class": "rounded-lg bg-primary px-3 py-2"
+                          }
+                        },
+                        {
+                          "button": {
+                            "title": [
+                              {
+                                "literal": "−"
+                              }
+                            ],
+                            "actions": [
+                              {
+                                "target": "items",
+                                "value": {
+                                  "array": [
+                                    {
+                                      "spread": {
+                                        "slice": [
+                                          {
+                                            "read": "items"
+                                          },
+                                          {
+                                            "number": 0
+                                          },
+                                          {
+                                            "read": "i"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "object": [
+                                        {
+                                          "spread": {
+                                            "index": [
+                                              {
+                                                "read": "items"
+                                              },
+                                              {
+                                                "read": "i"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        {
+                                          "key": "qty",
+                                          "value": {
+                                            "sub": [
+                                              {
+                                                "member": [
+                                                  {
+                                                    "index": [
+                                                      {
+                                                        "read": "items"
+                                                      },
+                                                      {
+                                                        "read": "i"
+                                                      }
+                                                    ]
+                                                  },
+                                                  "qty"
+                                                ]
+                                              },
+                                              {
+                                                "number": 1
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "spread": {
+                                        "slice": [
+                                          {
+                                            "read": "items"
+                                          },
+                                          {
+                                            "add": [
+                                              {
+                                                "read": "i"
+                                              },
+                                              {
+                                                "number": 1
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "length": {
+                                              "read": "items"
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ],
+                            "class": "rounded-lg bg-primary px-3 py-2"
+                          }
+                        },
+                        {
+                          "button": {
+                            "title": [
+                              {
+                                "literal": "✕"
+                              }
+                            ],
+                            "actions": [
+                              {
+                                "target": "items",
+                                "value": {
+                                  "array": [
+                                    {
+                                      "spread": {
+                                        "slice": [
+                                          {
+                                            "read": "items"
+                                          },
+                                          {
+                                            "number": 0
+                                          },
+                                          {
+                                            "read": "i"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "spread": {
+                                        "slice": [
+                                          {
+                                            "read": "items"
+                                          },
+                                          {
+                                            "add": [
+                                              {
+                                                "read": "i"
+                                              },
+                                              {
+                                                "number": 1
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "length": {
+                                              "read": "items"
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ],
+                            "class": "rounded-lg bg-primary px-3 py-2"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "styled": {
+              "class": "flex-row items-center justify-between rounded-xl bg-muted p-4",
+              "host": {
+                "view": [
+                  {
+                    "styled": {
+                      "class": "text-muted-foreground",
+                      "host": {
+                        "text": [
+                          {
+                            "literal": "共 "
+                          },
+                          {
+                            "value": {
+                              "read": "count"
+                            }
+                          },
+                          {
+                            "literal": " 件"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "styled": {
+                      "class": "text-xl font-bold",
+                      "host": {
+                        "text": [
+                          {
+                            "literal": "合计 ¥"
+                          },
+                          {
+                            "value": {
+                              "read": "total"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "button": {
+              "title": [
+                {
+                  "literal": "加一件鼠标垫"
+                }
+              ],
+              "actions": [
+                {
+                  "target": "items",
+                  "value": {
+                    "array": [
+                      {
+                        "spread": {
+                          "read": "items"
+                        }
+                      },
+                      {
+                        "object": [
+                          {
+                            "key": "name",
+                            "value": {
+                              "string": "鼠标垫"
+                            }
+                          },
+                          {
+                            "key": "price",
+                            "value": {
+                              "number": 49
+                            }
+                          },
+                          {
+                            "key": "qty",
+                            "value": {
+                              "number": 1
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "class": "self-center rounded-lg bg-primary px-4 py-2"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "modules": {
+    "cart-item": {
+      "declarations": [],
+      "root": {
+        "styled": {
+          "class": "flex-1 flex-row items-center gap-3",
+          "host": {
+            "view": [
+              {
+                "styled": {
+                  "class": "flex-1",
+                  "host": {
+                    "view": [
+                      {
+                        "styled": {
+                          "class": "font-bold",
+                          "host": {
+                            "text": [
+                              {
+                                "value": {
+                                  "member": [
+                                    {
+                                      "input": [
+                                        "item"
+                                      ]
+                                    },
+                                    "name"
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "styled": {
+                          "class": "text-sm text-muted-foreground",
+                          "host": {
+                            "text": [
+                              {
+                                "literal": "¥"
+                              },
+                              {
+                                "value": {
+                                  "member": [
+                                    {
+                                      "input": [
+                                        "item"
+                                      ]
+                                    },
+                                    "price"
+                                  ]
+                                }
+                              },
+                              {
+                                "literal": " × "
+                              },
+                              {
+                                "value": {
+                                  "member": [
+                                    {
+                                      "input": [
+                                        "item"
+                                      ]
+                                    },
+                                    "qty"
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "styled": {
+                  "class": "font-bold",
+                  "host": {
+                    "text": [
+                      {
+                        "literal": "¥"
+                      },
+                      {
+                        "value": {
+                          "mul": [
+                            {
+                              "member": [
+                                {
+                                  "input": [
+                                    "item"
+                                  ]
+                                },
+                                "price"
+                              ]
+                            },
+                            {
+                              "member": [
+                                {
+                                  "input": [
+                                    "item"
+                                  ]
+                                },
+                                "qty"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

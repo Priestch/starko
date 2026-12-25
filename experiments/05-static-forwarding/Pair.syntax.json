@@ -1,0 +1,135 @@
+{
+  "version": 2,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "a",
+      "init": {
+        "number": 0
+      }
+    },
+    {
+      "kind": "let",
+      "name": "b",
+      "init": {
+        "number": 100
+      }
+    }
+  ],
+  "root": {
+    "view": [
+      {
+        "button": {
+          "title": "A+1",
+          "actions": [
+            {
+              "target": "a",
+              "value": {
+                "add": [
+                  {
+                    "read": "a"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "call": {
+          "tag": "level-one",
+          "value": {
+            "read": "a"
+          }
+        }
+      },
+      {
+        "button": {
+          "title": "B+1",
+          "actions": [
+            {
+              "target": "b",
+              "value": {
+                "add": [
+                  {
+                    "read": "b"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "call": {
+          "tag": "level-one",
+          "value": {
+            "read": "b"
+          }
+        }
+      }
+    ]
+  },
+  "modules": {
+    "level-one": {
+      "declarations": [],
+      "root": {
+        "call": {
+          "tag": "level-two",
+          "value": {
+            "input": "value"
+          }
+        }
+      }
+    },
+    "level-two": {
+      "declarations": [],
+      "root": {
+        "call": {
+          "tag": "level-three",
+          "value": {
+            "input": "value"
+          }
+        }
+      }
+    },
+    "level-three": {
+      "declarations": [],
+      "root": {
+        "call": {
+          "tag": "level-four",
+          "value": {
+            "input": "value"
+          }
+        }
+      }
+    },
+    "level-four": {
+      "declarations": [],
+      "root": {
+        "call": {
+          "tag": "leaf-value",
+          "value": {
+            "input": "value"
+          }
+        }
+      }
+    },
+    "leaf-value": {
+      "declarations": [],
+      "root": {
+        "text": [
+          {
+            "input": "value"
+          }
+        ]
+      }
+    }
+  }
+}

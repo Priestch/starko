@@ -1,0 +1,100 @@
+{
+  "version": 2,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "count",
+      "init": {
+        "number": 0
+      }
+    }
+  ],
+  "root": {
+    "view": [
+      {
+        "button": {
+          "title": "+1",
+          "actions": [
+            {
+              "target": "count",
+              "value": {
+                "add": [
+                  {
+                    "read": "count"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "call": {
+          "tag": "level-one",
+          "value": {
+            "read": "count"
+          }
+        }
+      }
+    ]
+  },
+  "modules": {
+    "level-one": {
+      "declarations": [],
+      "root": {
+        "call": {
+          "tag": "level-two",
+          "value": {
+            "input": "value"
+          }
+        }
+      }
+    },
+    "level-two": {
+      "declarations": [],
+      "root": {
+        "call": {
+          "tag": "level-three",
+          "value": {
+            "input": "value"
+          }
+        }
+      }
+    },
+    "level-three": {
+      "declarations": [],
+      "root": {
+        "call": {
+          "tag": "level-four",
+          "value": {
+            "input": "value"
+          }
+        }
+      }
+    },
+    "level-four": {
+      "declarations": [],
+      "root": {
+        "call": {
+          "tag": "leaf-value",
+          "value": {
+            "input": "value"
+          }
+        }
+      }
+    },
+    "leaf-value": {
+      "declarations": [],
+      "root": {
+        "text": [
+          {
+            "input": "value"
+          }
+        ]
+      }
+    }
+  }
+}

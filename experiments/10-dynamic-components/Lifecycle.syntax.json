@@ -1,0 +1,206 @@
+{
+  "version": 4,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "show",
+      "init": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "let",
+      "name": "rounds",
+      "init": {
+        "number": 0
+      }
+    }
+  ],
+  "root": {
+    "styled": {
+      "class": "flex-1 justify-center gap-5 bg-background p-6",
+      "host": {
+        "view": [
+          {
+            "styled": {
+              "class": "items-center gap-1",
+              "host": {
+                "view": [
+                  {
+                    "styled": {
+                      "class": "self-center text-center text-2xl font-bold",
+                      "host": {
+                        "text": [
+                          {
+                            "literal": "实验 10 · 动态组件生命周期"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "styled": {
+                      "class": "text-sm text-muted-foreground",
+                      "host": {
+                        "text": [
+                          {
+                            "literal": "分支内实例随行销毁，重开重置；固定实例不受影响"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "styled": {
+              "class": "self-center text-sm text-muted-foreground",
+              "host": {
+                "text": [
+                  {
+                    "literal": "开关次数："
+                  },
+                  {
+                    "value": {
+                      "read": "rounds"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "button": {
+              "title": [
+                {
+                  "literal": "Toggle"
+                }
+              ],
+              "actions": [
+                {
+                  "target": "show",
+                  "value": {
+                    "not": {
+                      "read": "show"
+                    }
+                  }
+                },
+                {
+                  "target": "rounds",
+                  "value": {
+                    "increment": "rounds"
+                  }
+                }
+              ],
+              "class": "self-center rounded-lg bg-primary px-4 py-2"
+            }
+          },
+          {
+            "if": {
+              "test": {
+                "read": "show"
+              },
+              "body": [
+                {
+                  "instance": {
+                    "tag": "counter-card",
+                    "title": "A"
+                  }
+                },
+                {
+                  "instance": {
+                    "tag": "counter-card",
+                    "title": "B"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "styled": {
+              "class": "self-center text-sm text-muted-foreground",
+              "host": {
+                "text": [
+                  {
+                    "literal": "固定实例"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "instance": {
+              "tag": "counter-card",
+              "title": "Fixed"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "modules": {
+    "counter-card": {
+      "declarations": [
+        {
+          "kind": "let",
+          "name": "selected",
+          "init": {
+            "number": 0
+          }
+        }
+      ],
+      "root": {
+        "styled": {
+          "class": "flex-1 flex-row items-center gap-4 rounded-xl bg-card p-4",
+          "host": {
+            "view": [
+              {
+                "styled": {
+                  "class": "flex-1 text-2xl font-bold",
+                  "host": {
+                    "text": [
+                      {
+                        "input": "title"
+                      },
+                      {
+                        "literal": ": "
+                      },
+                      {
+                        "value": {
+                          "read": "selected"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "button": {
+                  "title": [
+                    {
+                      "input": "title"
+                    },
+                    {
+                      "literal": "+1"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "target": "selected",
+                      "value": {
+                        "increment": "selected"
+                      }
+                    }
+                  ],
+                  "class": "rounded-lg bg-primary px-4 py-2"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

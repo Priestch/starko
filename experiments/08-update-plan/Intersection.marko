@@ -1,0 +1,13 @@
+<let/a=1/>
+<let/b=10/>
+<const/left=a/>
+<const/sum=left + b/>
+
+<View>
+  <Text>Sum: ${sum}</Text>
+  <Text>Diff: ${b - a}</Text>
+  <Button onPress(){ b++; a++; a++ }>Batch</Button>
+  <Button onPress(){ b++; a++ }>Both</Button>
+  <Button onPress(){ a++ }>A</Button>
+  <Button onPress(){ b++ }>B</Button>
+</View>

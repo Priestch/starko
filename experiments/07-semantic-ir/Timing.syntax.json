@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "count",
+      "init": {
+        "number": 0
+      }
+    },
+    {
+      "kind": "const",
+      "name": "alias",
+      "init": {
+        "read": "count"
+      }
+    },
+    {
+      "kind": "const",
+      "name": "derived",
+      "init": {
+        "add": [
+          {
+            "read": "count"
+          },
+          {
+            "number": 0
+          }
+        ]
+      }
+    },
+    {
+      "kind": "let",
+      "name": "directSeen",
+      "init": {
+        "number": 0
+      }
+    },
+    {
+      "kind": "let",
+      "name": "derivedSeen",
+      "init": {
+        "number": 0
+      }
+    }
+  ],
+  "root": {
+    "view": [
+      {
+        "text": [
+          {
+            "value": {
+              "read": "count"
+            }
+          },
+          {
+            "literal": ": "
+          },
+          {
+            "value": {
+              "read": "directSeen"
+            }
+          },
+          {
+            "literal": ", "
+          },
+          {
+            "value": {
+              "read": "derivedSeen"
+            }
+          }
+        ]
+      },
+      {
+        "button": {
+          "title": "+1",
+          "actions": [
+            {
+              "target": "count",
+              "value": {
+                "add": [
+                  {
+                    "read": "count"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            },
+            {
+              "target": "directSeen",
+              "value": {
+                "read": "alias"
+              }
+            },
+            {
+              "target": "derivedSeen",
+              "value": {
+                "read": "derived"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

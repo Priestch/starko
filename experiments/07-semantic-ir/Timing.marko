@@ -1,0 +1,10 @@
+<let/count=0/>
+<const/alias=count/>
+<const/derived=count + 0/>
+<let/directSeen=0/>
+<let/derivedSeen=0/>
+
+<View>
+  <Text>${count}: ${directSeen}, ${derivedSeen}</Text>
+  <Button onPress(){ count++; directSeen = alias; derivedSeen = derived }>+1</Button>
+</View>

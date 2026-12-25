@@ -1,0 +1,79 @@
+{
+  "version": 3,
+  "declarations": [],
+  "root": {
+    "view": [
+      {
+        "instance": {
+          "tag": "counter-card",
+          "title": "A"
+        }
+      },
+      {
+        "instance": {
+          "tag": "counter-card",
+          "title": "B"
+        }
+      }
+    ]
+  },
+  "modules": {
+    "counter-card": {
+      "declarations": [
+        {
+          "kind": "let",
+          "name": "count",
+          "init": {
+            "number": 0
+          }
+        }
+      ],
+      "root": {
+        "view": [
+          {
+            "text": [
+              {
+                "input": "title"
+              },
+              {
+                "literal": ": "
+              },
+              {
+                "value": {
+                  "read": "count"
+                }
+              }
+            ]
+          },
+          {
+            "button": {
+              "title": [
+                {
+                  "input": "title"
+                },
+                {
+                  "literal": "+1"
+                }
+              ],
+              "actions": [
+                {
+                  "target": "count",
+                  "value": {
+                    "add": [
+                      {
+                        "read": "count"
+                      },
+                      {
+                        "number": 1
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

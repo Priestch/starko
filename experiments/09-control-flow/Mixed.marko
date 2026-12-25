@@ -1,0 +1,37 @@
+<let/items=[1, 2]/>
+<let/show=true/>
+<let/prefix="Pick"/>
+<let/selected=0/>
+<const/rows=items/>
+<const/size=rows.length/>
+<const/next=size + 1/>
+
+<View class="flex-1 justify-center gap-6 bg-background p-6">
+  <View class="items-center gap-1">
+    <Text class="text-2xl font-bold">Marko → Rust → NSH</Text>
+    <Text class="text-sm text-muted-foreground">实验 09 · 官方 AST 统一前端</Text>
+  </View>
+
+  <View class="gap-4">
+    <counter-card title="A"/>
+
+    <Text class="self-center text-sm text-muted-foreground">Rows: ${size}, selected: ${selected}</Text>
+
+    <View class="flex-row gap-2">
+      <Button class="flex-1 rounded-lg bg-primary px-3 py-2" onPress(){ show = !show }>Toggle</Button>
+      <Button class="flex-1 rounded-lg bg-primary px-3 py-2" onPress(){ prefix = "Set"; items = [...rows, next] }>Add ${next}</Button>
+      <Button class="flex-1 rounded-lg bg-primary px-3 py-2" onPress(){ items = [2, 1] }>Swap</Button>
+    </View>
+
+    <if=show>
+      <for|items, i| of=items>
+        <View class="flex-row items-center gap-2">
+          <Button class="flex-1 rounded-lg bg-primary px-4 py-2" onPress(){ selected = items }>${prefix} ${items} (${i})</Button>
+          <if=(selected === items)>
+            <Text class="font-bold text-primary">Selected ${items} of ${size}</Text>
+          </if>
+        </View>
+      </for>
+    </if>
+  </View>
+</View>

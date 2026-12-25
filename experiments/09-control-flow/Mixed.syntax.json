@@ -1,0 +1,418 @@
+{
+  "version": 4,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "items",
+      "init": {
+        "array": [
+          {
+            "number": 1
+          },
+          {
+            "number": 2
+          }
+        ]
+      }
+    },
+    {
+      "kind": "let",
+      "name": "show",
+      "init": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "let",
+      "name": "prefix",
+      "init": {
+        "string": "Pick"
+      }
+    },
+    {
+      "kind": "let",
+      "name": "selected",
+      "init": {
+        "number": 0
+      }
+    },
+    {
+      "kind": "const",
+      "name": "rows",
+      "init": {
+        "read": "items"
+      }
+    },
+    {
+      "kind": "const",
+      "name": "size",
+      "init": {
+        "length": {
+          "read": "rows"
+        }
+      }
+    },
+    {
+      "kind": "const",
+      "name": "next",
+      "init": {
+        "add": [
+          {
+            "read": "size"
+          },
+          {
+            "number": 1
+          }
+        ]
+      }
+    }
+  ],
+  "root": {
+    "styled": {
+      "class": "flex-1 justify-center gap-6 bg-background p-6",
+      "host": {
+        "view": [
+          {
+            "styled": {
+              "class": "items-center gap-1",
+              "host": {
+                "view": [
+                  {
+                    "styled": {
+                      "class": "text-2xl font-bold",
+                      "host": {
+                        "text": [
+                          {
+                            "literal": "Marko → Rust → NSH"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "styled": {
+                      "class": "text-sm text-muted-foreground",
+                      "host": {
+                        "text": [
+                          {
+                            "literal": "实验 09 · 官方 AST 统一前端"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "styled": {
+              "class": "gap-4",
+              "host": {
+                "view": [
+                  {
+                    "instance": {
+                      "tag": "counter-card",
+                      "title": "A"
+                    }
+                  },
+                  {
+                    "styled": {
+                      "class": "self-center text-sm text-muted-foreground",
+                      "host": {
+                        "text": [
+                          {
+                            "literal": "Rows: "
+                          },
+                          {
+                            "value": {
+                              "read": "size"
+                            }
+                          },
+                          {
+                            "literal": ", selected: "
+                          },
+                          {
+                            "value": {
+                              "read": "selected"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "styled": {
+                      "class": "flex-row gap-2",
+                      "host": {
+                        "view": [
+                          {
+                            "button": {
+                              "title": [
+                                {
+                                  "literal": "Toggle"
+                                }
+                              ],
+                              "actions": [
+                                {
+                                  "target": "show",
+                                  "value": {
+                                    "not": {
+                                      "read": "show"
+                                    }
+                                  }
+                                }
+                              ],
+                              "class": "flex-1 rounded-lg bg-primary px-3 py-2"
+                            }
+                          },
+                          {
+                            "button": {
+                              "title": [
+                                {
+                                  "literal": "Add "
+                                },
+                                {
+                                  "value": {
+                                    "read": "next"
+                                  }
+                                }
+                              ],
+                              "actions": [
+                                {
+                                  "target": "prefix",
+                                  "value": {
+                                    "string": "Set"
+                                  }
+                                },
+                                {
+                                  "target": "items",
+                                  "value": {
+                                    "array": [
+                                      {
+                                        "spread": {
+                                          "read": "rows"
+                                        }
+                                      },
+                                      {
+                                        "read": "next"
+                                      }
+                                    ]
+                                  }
+                                }
+                              ],
+                              "class": "flex-1 rounded-lg bg-primary px-3 py-2"
+                            }
+                          },
+                          {
+                            "button": {
+                              "title": [
+                                {
+                                  "literal": "Swap"
+                                }
+                              ],
+                              "actions": [
+                                {
+                                  "target": "items",
+                                  "value": {
+                                    "array": [
+                                      {
+                                        "number": 2
+                                      },
+                                      {
+                                        "number": 1
+                                      }
+                                    ]
+                                  }
+                                }
+                              ],
+                              "class": "flex-1 rounded-lg bg-primary px-3 py-2"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "test": {
+                        "read": "show"
+                      },
+                      "body": [
+                        {
+                          "for": {
+                            "params": [
+                              "items",
+                              "i"
+                            ],
+                            "source": {
+                              "read": "items"
+                            },
+                            "body": [
+                              {
+                                "styled": {
+                                  "class": "flex-row items-center gap-2",
+                                  "host": {
+                                    "view": [
+                                      {
+                                        "button": {
+                                          "title": [
+                                            {
+                                              "value": {
+                                                "read": "prefix"
+                                              }
+                                            },
+                                            {
+                                              "literal": " "
+                                            },
+                                            {
+                                              "value": {
+                                                "read": "items"
+                                              }
+                                            },
+                                            {
+                                              "literal": " ("
+                                            },
+                                            {
+                                              "value": {
+                                                "read": "i"
+                                              }
+                                            },
+                                            {
+                                              "literal": ")"
+                                            }
+                                          ],
+                                          "actions": [
+                                            {
+                                              "target": "selected",
+                                              "value": {
+                                                "read": "items"
+                                              }
+                                            }
+                                          ],
+                                          "class": "flex-1 rounded-lg bg-primary px-4 py-2"
+                                        }
+                                      },
+                                      {
+                                        "if": {
+                                          "test": {
+                                            "eq": [
+                                              {
+                                                "read": "selected"
+                                              },
+                                              {
+                                                "read": "items"
+                                              }
+                                            ]
+                                          },
+                                          "body": [
+                                            {
+                                              "styled": {
+                                                "class": "font-bold text-primary",
+                                                "host": {
+                                                  "text": [
+                                                    {
+                                                      "literal": "Selected "
+                                                    },
+                                                    {
+                                                      "value": {
+                                                        "read": "items"
+                                                      }
+                                                    },
+                                                    {
+                                                      "literal": " of "
+                                                    },
+                                                    {
+                                                      "value": {
+                                                        "read": "size"
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "modules": {
+    "counter-card": {
+      "declarations": [
+        {
+          "kind": "let",
+          "name": "selected",
+          "init": {
+            "string": "0"
+          }
+        }
+      ],
+      "root": {
+        "styled": {
+          "class": "flex-row items-center gap-4 rounded-xl bg-muted p-4",
+          "host": {
+            "view": [
+              {
+                "styled": {
+                  "class": "flex-1 text-2xl font-bold",
+                  "host": {
+                    "text": [
+                      {
+                        "input": "title"
+                      },
+                      {
+                        "literal": ": "
+                      },
+                      {
+                        "value": {
+                          "read": "selected"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "button": {
+                  "title": [
+                    {
+                      "input": "title"
+                    },
+                    {
+                      "literal": "+1"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "target": "selected",
+                      "value": {
+                        "increment": "selected"
+                      }
+                    }
+                  ],
+                  "class": "rounded-lg bg-primary px-4 py-2"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

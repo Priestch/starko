@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "unused",
+      "init": {
+        "number": 7
+      }
+    },
+    {
+      "kind": "let",
+      "name": "count",
+      "init": {
+        "number": 0
+      }
+    },
+    {
+      "kind": "const",
+      "name": "doubled",
+      "init": {
+        "mul": [
+          {
+            "read": "count"
+          },
+          {
+            "number": 2
+          }
+        ]
+      }
+    },
+    {
+      "kind": "const",
+      "name": "dead",
+      "init": {
+        "add": [
+          {
+            "read": "doubled"
+          },
+          {
+            "read": "unused"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "const",
+      "name": "alsoDead",
+      "init": {
+        "mul": [
+          {
+            "read": "dead"
+          },
+          {
+            "number": 3
+          }
+        ]
+      }
+    },
+    {
+      "kind": "const",
+      "name": "alias",
+      "init": {
+        "read": "doubled"
+      }
+    }
+  ],
+  "root": {
+    "view": [
+      {
+        "text": [
+          {
+            "value": {
+              "add": [
+                {
+                  "read": "alias"
+                },
+                {
+                  "number": 1
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "button": {
+          "title": "+1",
+          "actions": [
+            {
+              "target": "count",
+              "value": {
+                "add": [
+                  {
+                    "read": "count"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

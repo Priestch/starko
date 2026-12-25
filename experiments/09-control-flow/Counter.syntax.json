@@ -1,0 +1,58 @@
+{
+  "version": 4,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "count",
+      "init": {
+        "number": 0
+      }
+    }
+  ],
+  "root": {
+    "styled": {
+      "class": "flex-1 items-center justify-center gap-4 p-6",
+      "host": {
+        "view": [
+          {
+            "styled": {
+              "class": "text-2xl font-bold",
+              "host": {
+                "text": [
+                  {
+                    "literal": "Count: "
+                  },
+                  {
+                    "value": {
+                      "read": "count"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "button": {
+              "title": [
+                {
+                  "value": {
+                    "string": "+1"
+                  }
+                }
+              ],
+              "actions": [
+                {
+                  "target": "count",
+                  "value": {
+                    "increment": "count"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "modules": {}
+}

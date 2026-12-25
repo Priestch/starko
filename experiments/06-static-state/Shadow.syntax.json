@@ -1,0 +1,123 @@
+{
+  "version": 3,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "count",
+      "init": {
+        "number": 7
+      }
+    }
+  ],
+  "root": {
+    "view": [
+      {
+        "text": [
+          {
+            "literal": "Parent: "
+          },
+          {
+            "value": {
+              "read": "count"
+            }
+          }
+        ]
+      },
+      {
+        "button": {
+          "title": [
+            {
+              "literal": "Parent+1"
+            }
+          ],
+          "actions": [
+            {
+              "target": "count",
+              "value": {
+                "add": [
+                  {
+                    "read": "count"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "instance": {
+          "tag": "counter-card",
+          "title": "A"
+        }
+      },
+      {
+        "instance": {
+          "tag": "counter-card",
+          "title": "B"
+        }
+      }
+    ]
+  },
+  "modules": {
+    "counter-card": {
+      "declarations": [
+        {
+          "kind": "let",
+          "name": "count",
+          "init": {
+            "number": 0
+          }
+        }
+      ],
+      "root": {
+        "view": [
+          {
+            "text": [
+              {
+                "input": "title"
+              },
+              {
+                "literal": ": "
+              },
+              {
+                "value": {
+                  "read": "count"
+                }
+              }
+            ]
+          },
+          {
+            "button": {
+              "title": [
+                {
+                  "input": "title"
+                },
+                {
+                  "literal": "+1"
+                }
+              ],
+              "actions": [
+                {
+                  "target": "count",
+                  "value": {
+                    "add": [
+                      {
+                        "read": "count"
+                      },
+                      {
+                        "number": 1
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+<let/show=true/>
+<let/rounds=0/>
+
+<View class="flex-1 justify-center gap-5 bg-background p-6">
+  <View class="items-center gap-1">
+    <Text class="self-center text-center text-2xl font-bold">实验 10 · 动态组件生命周期</Text>
+    <Text class="text-sm text-muted-foreground">分支内实例随行销毁，重开重置；固定实例不受影响</Text>
+  </View>
+
+  <Text class="self-center text-sm text-muted-foreground">开关次数：${rounds}</Text>
+
+  <Button class="self-center rounded-lg bg-primary px-4 py-2" onPress(){ show = !show; rounds++ }>Toggle</Button>
+
+  <if=show>
+    <counter-card title="A"/>
+    <counter-card title="B"/>
+  </if>
+
+  <Text class="self-center text-sm text-muted-foreground">固定实例</Text>
+  <counter-card title="Fixed"/>
+</View>

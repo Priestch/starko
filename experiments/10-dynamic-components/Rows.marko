@@ -1,0 +1,21 @@
+<let/items=[1, 2]/>
+
+<View class="flex-1 justify-center gap-4 bg-background p-6">
+  <View class="items-center gap-1">
+    <Text class="self-center text-center text-2xl font-bold">实验 10 · 每行独立实例</Text>
+    <Text class="text-sm text-muted-foreground">状态属于行，不属于数据</Text>
+  </View>
+
+  <View class="flex-row gap-2">
+    <Button class="flex-1 rounded-lg bg-primary px-3 py-2" onPress(){ items = [...items, items.length + 1] }>Add row</Button>
+    <Button class="flex-1 rounded-lg bg-primary px-3 py-2" onPress(){ items = items.slice(0, -1) }>Remove row</Button>
+    <Button class="flex-1 rounded-lg bg-primary px-3 py-2" onPress(){ items = [2, 1] }>Swap</Button>
+  </View>
+
+  <for|x| of=items>
+    <View class="flex-row items-center gap-3 rounded-xl bg-muted p-3">
+      <Text class="w-8 self-center text-center text-xl font-bold">${x}</Text>
+      <counter-card title="Card"/>
+    </View>
+  </for>
+</View>

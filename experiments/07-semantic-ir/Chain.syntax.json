@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "count",
+      "init": {
+        "number": 0
+      }
+    },
+    {
+      "kind": "const",
+      "name": "a",
+      "init": {
+        "read": "count"
+      }
+    },
+    {
+      "kind": "const",
+      "name": "b",
+      "init": {
+        "mul": [
+          {
+            "read": "a"
+          },
+          {
+            "number": 2
+          }
+        ]
+      }
+    },
+    {
+      "kind": "const",
+      "name": "c",
+      "init": {
+        "add": [
+          {
+            "read": "b"
+          },
+          {
+            "number": 1
+          }
+        ]
+      }
+    }
+  ],
+  "root": {
+    "view": [
+      {
+        "text": [
+          {
+            "value": {
+              "read": "c"
+            }
+          }
+        ]
+      },
+      {
+        "button": {
+          "title": "+1",
+          "actions": [
+            {
+              "target": "count",
+              "value": {
+                "add": [
+                  {
+                    "read": "count"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

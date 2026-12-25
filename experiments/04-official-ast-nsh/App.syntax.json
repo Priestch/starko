@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "count",
+      "init": {
+        "number": 0
+      }
+    },
+    {
+      "kind": "const",
+      "name": "doubled",
+      "init": {
+        "mul": [
+          {
+            "read": "count"
+          },
+          {
+            "number": 2
+          }
+        ]
+      }
+    }
+  ],
+  "root": {
+    "view": [
+      {
+        "text": [
+          {
+            "literal": "Count: "
+          },
+          {
+            "value": {
+              "read": "count"
+            }
+          }
+        ]
+      },
+      {
+        "text": [
+          {
+            "literal": "Doubled: "
+          },
+          {
+            "value": {
+              "read": "doubled"
+            }
+          }
+        ]
+      },
+      {
+        "button": {
+          "title": "+1",
+          "actions": [
+            {
+              "target": "count",
+              "value": {
+                "add": [
+                  {
+                    "read": "count"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

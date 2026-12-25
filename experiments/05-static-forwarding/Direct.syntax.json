@@ -1,0 +1,46 @@
+{
+  "version": 2,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "count",
+      "init": {
+        "number": 0
+      }
+    }
+  ],
+  "root": {
+    "view": [
+      {
+        "button": {
+          "title": "+1",
+          "actions": [
+            {
+              "target": "count",
+              "value": {
+                "add": [
+                  {
+                    "read": "count"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "text": [
+          {
+            "value": {
+              "read": "count"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "modules": {}
+}

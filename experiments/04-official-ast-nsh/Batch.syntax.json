@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "count",
+      "init": {
+        "number": 0
+      }
+    },
+    {
+      "kind": "let",
+      "name": "offset",
+      "init": {
+        "number": 0
+      }
+    },
+    {
+      "kind": "let",
+      "name": "seen",
+      "init": {
+        "number": 0
+      }
+    },
+    {
+      "kind": "const",
+      "name": "doubled",
+      "init": {
+        "mul": [
+          {
+            "read": "count"
+          },
+          {
+            "number": 2
+          }
+        ]
+      }
+    },
+    {
+      "kind": "const",
+      "name": "total",
+      "init": {
+        "add": [
+          {
+            "read": "doubled"
+          },
+          {
+            "read": "offset"
+          }
+        ]
+      }
+    }
+  ],
+  "root": {
+    "view": [
+      {
+        "text": [
+          {
+            "literal": "Now: "
+          },
+          {
+            "value": {
+              "read": "count"
+            }
+          },
+          {
+            "literal": ", total: "
+          },
+          {
+            "value": {
+              "read": "total"
+            }
+          }
+        ]
+      },
+      {
+        "text": [
+          {
+            "literal": "Seen: "
+          },
+          {
+            "value": {
+              "read": "seen"
+            }
+          }
+        ]
+      },
+      {
+        "button": {
+          "title": "Batch",
+          "actions": [
+            {
+              "target": "offset",
+              "value": {
+                "add": [
+                  {
+                    "read": "offset"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            },
+            {
+              "target": "count",
+              "value": {
+                "add": [
+                  {
+                    "read": "count"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            },
+            {
+              "target": "count",
+              "value": {
+                "add": [
+                  {
+                    "read": "count"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            },
+            {
+              "target": "seen",
+              "value": {
+                "read": "doubled"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "button": {
+          "title": "Offset",
+          "actions": [
+            {
+              "target": "offset",
+              "value": {
+                "add": [
+                  {
+                    "read": "offset"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

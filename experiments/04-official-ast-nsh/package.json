@@ -1,0 +1,13 @@
+{
+  "name": "official-ast-nsh",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test frontend.test.mjs && node build.mjs --check"
+  },
+  "devDependencies": {
+    "@marko/compiler": "5.46.0",
+    "@marko/runtime-tags": "6.6.0"
+  }
+}

@@ -1,0 +1,25 @@
+<let/count=0>
+<let/items=[1, 2]>
+<let/show=true>
+
+<View class="flex-1 items-center justify-center gap-2">
+  <Text>Count: ${count}</Text>
+  <Button title="+2" onPress() { count++; count++ } />
+  <Button title="Toggle" onPress() { show = !show } />
+  <Button title="Add" onPress() { items = [...items, items.length + 1] } />
+  <Button title="Remove" onPress() { items = items.slice(0, -1) } />
+  <Button title="Swap" onPress() { items = [2, 1] } />
+  <if(show)>
+    <Text>Rows: ${items.length}</Text>
+    <for|item, i| of=items>
+      <View class="flex-row gap-2">
+        <Text>${i}: ${item}</Text>
+        <Button title=("Pick " + item) onPress() { count = item } />
+        <if(count === item)>
+          <Text>Selected</Text>
+        </if>
+      </View>
+    </for>
+  </if>
+  <Text>End</Text>
+</View>

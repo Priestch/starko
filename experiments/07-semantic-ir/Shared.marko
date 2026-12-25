@@ -1,0 +1,10 @@
+<let/count=1/>
+<const/twice=count * 2/>
+<const/step=twice + 1/>
+<const/initial=count + 10/>
+<let/snapshot=initial/>
+
+<View>
+  <Text>${step + step}: ${snapshot}</Text>
+  <Button onPress(){ count++ }>+1</Button>
+</View>

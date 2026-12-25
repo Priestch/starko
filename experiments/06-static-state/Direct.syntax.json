@@ -1,0 +1,104 @@
+{
+  "version": 3,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "local0_count",
+      "init": {
+        "number": 0
+      }
+    },
+    {
+      "kind": "let",
+      "name": "local1_count",
+      "init": {
+        "number": 0
+      }
+    }
+  ],
+  "root": {
+    "view": [
+      {
+        "view": [
+          {
+            "text": [
+              {
+                "literal": "A: "
+              },
+              {
+                "value": {
+                  "read": "local0_count"
+                }
+              }
+            ]
+          },
+          {
+            "button": {
+              "title": [
+                {
+                  "literal": "A+1"
+                }
+              ],
+              "actions": [
+                {
+                  "target": "local0_count",
+                  "value": {
+                    "add": [
+                      {
+                        "read": "local0_count"
+                      },
+                      {
+                        "number": 1
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "view": [
+          {
+            "text": [
+              {
+                "literal": "B: "
+              },
+              {
+                "value": {
+                  "read": "local1_count"
+                }
+              }
+            ]
+          },
+          {
+            "button": {
+              "title": [
+                {
+                  "literal": "B+1"
+                }
+              ],
+              "actions": [
+                {
+                  "target": "local1_count",
+                  "value": {
+                    "add": [
+                      {
+                        "read": "local1_count"
+                      },
+                      {
+                        "number": 1
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "modules": {}
+}

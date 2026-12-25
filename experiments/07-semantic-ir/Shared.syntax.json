@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "count",
+      "init": {
+        "number": 1
+      }
+    },
+    {
+      "kind": "const",
+      "name": "twice",
+      "init": {
+        "mul": [
+          {
+            "read": "count"
+          },
+          {
+            "number": 2
+          }
+        ]
+      }
+    },
+    {
+      "kind": "const",
+      "name": "step",
+      "init": {
+        "add": [
+          {
+            "read": "twice"
+          },
+          {
+            "number": 1
+          }
+        ]
+      }
+    },
+    {
+      "kind": "const",
+      "name": "initial",
+      "init": {
+        "add": [
+          {
+            "read": "count"
+          },
+          {
+            "number": 10
+          }
+        ]
+      }
+    },
+    {
+      "kind": "let",
+      "name": "snapshot",
+      "init": {
+        "read": "initial"
+      }
+    }
+  ],
+  "root": {
+    "view": [
+      {
+        "text": [
+          {
+            "value": {
+              "add": [
+                {
+                  "read": "step"
+                },
+                {
+                  "read": "step"
+                }
+              ]
+            }
+          },
+          {
+            "literal": ": "
+          },
+          {
+            "value": {
+              "read": "snapshot"
+            }
+          }
+        ]
+      },
+      {
+        "button": {
+          "title": "+1",
+          "actions": [
+            {
+              "target": "count",
+              "value": {
+                "add": [
+                  {
+                    "read": "count"
+                  },
+                  {
+                    "number": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
