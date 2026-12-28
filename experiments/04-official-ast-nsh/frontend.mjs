@@ -54,12 +54,12 @@ function expr(node, version) {
       }
       break;
     case 'BinaryExpression': {
-      const op = (version === 4 ? operators : arithmetic)[node.operator];
+      const op = (version >= 4 ? operators : arithmetic)[node.operator];
       if (op) return { [op]: [sub(node.left), sub(node.right)] };
       break;
     }
   }
-  if (version !== 4) fail(node, 'unsupported numeric expression');
+  if (version < 4) fail(node, 'unsupported numeric expression');
   switch (node.type) {
     case 'BooleanLiteral': return { bool: node.value };
     case 'StringLiteral': return { string: node.value };
@@ -116,11 +116,17 @@ function action(statement, version) {
   const e = statement.type === 'ExpressionStatement' && statement.expression;
   if (e?.type === 'UpdateExpression' && e.operator === '++') {
     const target = identifier(e.argument);
-    if (version === 4) return { target, value: { increment: target } };
+    if (version >= 4) return { target, value: { increment: target } };
     return { target, value: { add: [{ read: target }, { number: 1 }] } };
   }
   if (e?.type === 'AssignmentExpression' && e.operator === '=') {
     return { target: identifier(e.left), value: expr(e.right, version) };
+  }
+  if (version === 5 && e?.type === 'CallExpression' && inputField(e.callee)) {
+    if (e.arguments.length || e.typeParameters || e.typeArguments) {
+      fail(e, 'event callbacks do not take arguments');
+    }
+    return { call: inputField(e.callee) };
   }
   fail(statement, 'expected a standalone increment or assignment');
 }
@@ -128,8 +134,8 @@ function action(statement, version) {
 function tagName(node, version) {
   const name = node.name?.value;
   if (node.type !== 'MarkoTag' || node.name.type !== 'StringLiteral' ||
-      (node.arguments && !(version === 4 && name === 'if')) ||
-      (node.body.params?.length && !(version === 4 && name === 'for')) ||
+      (node.arguments && !(version >= 4 && (name === 'if' || (version === 5 && name === 'else-if')))) ||
+      (node.body.params?.length && !(version >= 4 && name === 'for')) ||
       node.typeArguments || node.body.typeParameters || node.attributeTags?.length) {
     fail(node, 'expected a simple static tag');
   }
@@ -164,14 +170,20 @@ function parts(body, ctx) {
 function button(tag, ctx) {
   const { version } = ctx;
   const body = tag.body.body;
-  const hasTitle = version === 4 && tag.attributes.some(a => a.name === 'title');
-  const hasClass = version === 4 && tag.attributes.some(a => a.name === 'class');
+  const hasTitle = version >= 4 && tag.attributes.some(a => a.name === 'title');
+  const hasClass = version >= 4 && tag.attributes.some(a => a.name === 'class');
   // attributes() pins the exact allowed set; values are then read back by name.
   const [fn] = attributes(tag, 'onPress', ...(hasTitle ? ['title'] : []), ...(hasClass ? ['class'] : []));
   const cls = hasClass ? tag.attributes.find(a => a.name === 'class').value : null;
   const label = hasTitle ? tag.attributes.find(a => a.name === 'title').value : null;
-  if (fn.type !== 'FunctionExpression' || fn.id || fn.params.length || fn.async || fn.generator ||
-      fn.body.directives?.length || fn.typeParameters || fn.returnType) fail(fn, 'expected onPress() { ... }');
+  let actions;
+  if (version === 5 && inputField(fn)) {
+    actions = [{ call: inputField(fn) }];
+  } else {
+    if (fn.type !== 'FunctionExpression' || fn.id || fn.params.length || fn.async || fn.generator ||
+        fn.body.directives?.length || fn.typeParameters || fn.returnType) fail(fn, 'expected onPress() { ... }');
+    actions = fn.body.body.map(s => action(s, version));
+  }
   let title;
   if (hasTitle) {
     if (body.length) fail(tag, 'use title or button content, not both');
@@ -183,7 +195,52 @@ function button(tag, ctx) {
     title = body[0].value.trim();
   }
   if (hasClass && cls.type !== 'StringLiteral') fail(cls, 'expected a static class');
-  return { button: { title, actions: fn.body.body.map(s => action(s, version)), ...(hasClass ? { class: cls.value } : {}) } };
+  return { button: { title, actions, ...(hasClass ? { class: cls.value } : {}) } };
+}
+
+function children(body, ctx) {
+  const out = [];
+  for (let i = 0; i < body.length; i++) {
+    const tag = body[i];
+    const name = tag.type === 'MarkoTag' && tag.name?.type === 'StringLiteral' ? tag.name.value : null;
+    if (name === 'else' || name === 'else-if') {
+      fail(tag, `<${name}> must follow <if> or <else-if>`);
+    }
+    const node = host(tag, ctx);
+    if (ctx.version === 5 && node.if) {
+      const branches = [];
+      while (i + 1 < body.length) {
+        const next = body[i + 1];
+        const nextName = next.type === 'MarkoTag' && next.name?.type === 'StringLiteral' ? next.name.value : null;
+        if (nextName === 'else-if') {
+          tagName(next, ctx.version);
+          if (next.var) fail(next, 'unsupported tag variable');
+          if (!next.body.body.length) fail(next, 'expected a nonempty region');
+          if (next.arguments && (next.arguments.length !== 1 || next.attributes.length)) fail(next, 'expected one condition');
+          const [test] = next.arguments ?? attributes(next, 'value');
+          branches.push({
+            test: expr(test, ctx.version),
+            body: children(next.body.body, { ...ctx, dynamic: true }),
+          });
+          i++;
+        } else if (nextName === 'else') {
+          tagName(next, ctx.version);
+          if (next.var || next.attributes.length || next.arguments) fail(next, 'expected <else> with no attributes');
+          if (!next.body.body.length) fail(next, 'expected a nonempty region');
+          branches.push({
+            body: children(next.body.body, { ...ctx, dynamic: true }),
+          });
+          i++;
+          break;
+        } else {
+          break;
+        }
+      }
+      if (branches.length) node.if.branches = branches;
+    }
+    out.push(node);
+  }
+  return out;
 }
 
 function host(tag, ctx, root = false) {
@@ -191,22 +248,67 @@ function host(tag, ctx, root = false) {
   const name = tagName(tag, version);
   const body = tag.body.body;
   if (tag.var) fail(tag, 'unsupported tag variable');
-  if (version === 4 && (name === 'if' || name === 'for')) {
+  if (version >= 4 && (name === 'if' || name === 'for')) {
     if (root || !body.length) fail(tag, 'expected a nonempty region inside a host');
-    const children = () => body.map(child => host(child, { ...ctx, dynamic: true }));
+    const branchBody = () => children(body, { ...ctx, dynamic: true });
     if (name === 'if') {
       // Current Marko uses <if=test>; the teaching fixtures use <if(test)>.
       if (tag.arguments && (tag.arguments.length !== 1 || tag.attributes.length)) fail(tag, 'expected one condition');
       const [test] = tag.arguments ?? attributes(tag, 'value');
-      return { if: { test: expr(test, version), body: children() } };
+      return { if: { test: expr(test, version), body: branchBody() } };
     }
     const params = tag.body.params.map(identifier);
     if (params.length < 1 || params.length > 2) fail(tag, 'expected item and optional index');
     const [source] = attributes(tag, 'of');
-    return { for: { params, source: expr(source, version), body: children() } };
+    return { for: { params, source: expr(source, version), body: branchBody() } };
   }
   if (imports && /^[a-z][a-z0-9]*(-[a-z0-9]+)+$/.test(name)) {
     if (body.length) fail(tag, 'component content is not supported');
+    if (version === 5) {
+      const attrs = tag.attributes;
+      const seen = new Set();
+      for (const a of attrs) {
+        if (a.type !== 'MarkoAttribute' || a.bound || a.modifier || a.arguments) fail(a, 'expected simple attributes');
+        if (seen.has(a.name)) fail(a, `duplicate attribute ${a.name}`);
+        seen.add(a.name);
+      }
+      if (!dynamic && attrs.length === 1 && attrs[0].name === 'value' &&
+          (attrs[0].value.type === 'Identifier' || inputField(attrs[0].value))) {
+        const arg = attrs[0].value;
+        const field = inputField(arg);
+        const value = field ? { input: field } : { read: identifier(arg) };
+        imports.add(name);
+        return { call: { tag: name, value } };
+      }
+      if (attrs.length === 1 && attrs[0].name === 'title' && attrs[0].value.type === 'StringLiteral') {
+        imports.add(name);
+        return { instance: { tag: name, title: attrs[0].value.value } };
+      }
+      const props = {};
+      const events = {};
+      for (const a of attrs) {
+        const fn = a.value;
+        if (fn.type === 'FunctionExpression') {
+          if (fn.id || fn.params.length || fn.async || fn.generator ||
+              fn.body.directives?.length || fn.typeParameters || fn.returnType) {
+            fail(fn, `expected ${a.name}() { ... }`);
+          }
+          events[a.name] = fn.body.body.map(s => action(s, version));
+        } else if (/^on[A-Z]/.test(a.name) && inputField(fn)) {
+          events[a.name] = [{ call: inputField(fn) }];
+        } else {
+          props[a.name] = expr(fn, version);
+        }
+      }
+      imports.add(name);
+      return {
+        instance: {
+          tag: name,
+          ...(Object.keys(props).length ? { props } : {}),
+          ...(Object.keys(events).length ? { events } : {}),
+        },
+      };
+    }
     if (version === 4 && tag.attributes[0]?.name === 'item') {
       // A dynamic input prop: the expression stays symbolic; Rust binds it
       // per row at the call site.
@@ -232,9 +334,9 @@ function host(tag, ctx, root = false) {
   }
   if (name === 'Button') return button(tag, ctx);
   if (name !== 'View' && name !== 'Text') fail(tag, `unsupported host <${name}>`);
-  const node = name === 'View' ? { view: body.map(child => host(child, ctx)) } : { text: parts(body, ctx) };
+  const node = name === 'View' ? { view: children(body, ctx) } : { text: parts(body, ctx) };
   if (!tag.attributes.length) return node;
-  if (version !== 4) fail(tag, 'unsupported host attributes');
+  if (version < 4) fail(tag, 'unsupported host attributes');
   const [cls] = attributes(tag, 'class');
   if (cls.type !== 'StringLiteral') fail(cls, 'expected a static class');
   return { styled: { class: cls.value, host: node } };

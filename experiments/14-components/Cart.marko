@@ -1,0 +1,38 @@
+<let/items=[
+  { name: "机械键盘", price: 399, qty: 1 },
+  { name: "显示器", price: 1299, qty: 2 }
+]/>
+<let/discount=0/>
+<const/total=sum(items, item => item.price * item.qty - discount)/>
+<const/count=items.length/>
+
+<View class="flex-1 justify-center gap-4 bg-background p-6">
+  <View class="items-center gap-1">
+    <Text class="text-center text-2xl font-bold">实验 14 · 完备动态组件</Text>
+    <Text class="text-sm text-muted-foreground">多 props、回调事件、局部 const 与 else 分支</Text>
+  </View>
+
+  <if=(items.length === 0)>
+    <Text class="self-center text-muted-foreground">购物车空空如也</Text>
+  </if>
+  <else>
+    <for|item, i| of=items>
+      <cart-item
+        item=item
+        discount=discount
+        currency="¥"
+        onInc() { items = [...items.slice(0, i), { ...items[i], qty: items[i].qty + 1 }, ...items.slice(i + 1, items.length)] }
+        onDec() { items = [...items.slice(0, i), { ...items[i], qty: items[i].qty - 1 }, ...items.slice(i + 1, items.length)] }
+        onRemove() { items = [...items.slice(0, i), ...items.slice(i + 1, items.length)] }
+      />
+    </for>
+  </else>
+
+  <cart-summary
+    count=count
+    total=total
+    currency="¥"
+    onAdd() { items = [...items, { name: "鼠标垫", price: 49, qty: 1 }] }
+    onDiscount() { discount = discount + 10 }
+  />
+</View>

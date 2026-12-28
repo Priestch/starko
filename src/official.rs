@@ -1,6 +1,6 @@
 //! Decode the versioned syntax subset, not Babel internals or executable source.
 use crate::Result;
-use crate::parser::{Assignment, Declaration, Expr, Node, Template};
+use crate::parser::{Action as ParserAction, Assignment, Declaration, Expr, Node, Template};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -113,6 +113,10 @@ enum Host {
         title: Option<String>,
         #[serde(default)]
         item: Option<Expression>,
+        #[serde(default)]
+        props: Option<BTreeMap<String, Expression>>,
+        #[serde(default)]
+        events: Option<BTreeMap<String, Vec<Action>>>,
     },
     Styled {
         class: String,
@@ -121,12 +125,22 @@ enum Host {
     If {
         test: Expression,
         body: Vec<Self>,
+        #[serde(default)]
+        branches: Option<Vec<Branch>>,
     },
     For {
         params: Vec<String>,
         source: Expression,
         body: Vec<Self>,
     },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Branch {
+    #[serde(default)]
+    test: Option<Expression>,
+    body: Vec<Host>,
 }
 
 #[derive(Deserialize)]
@@ -137,10 +151,23 @@ enum Label {
 }
 
 #[derive(Deserialize)]
+#[serde(untagged)]
+enum Action {
+    Assign(AssignAction),
+    Call(CallAction),
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Action {
+struct AssignAction {
     target: String,
     value: Expression,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CallAction {
+    call: String,
 }
 
 // Prove the entire chain is a sequence of identity maps ending in one Text.
@@ -182,7 +209,7 @@ fn inline_call(modules: &BTreeMap<String, Module>, first: &str, source: String) 
 pub fn decode(json: &str) -> Result<Template> {
     let doc: Document = serde_json::from_str(json).map_err(|e| e.to_string())?;
     match (doc.version, &doc.modules) {
-        (1, None) | (2 | 3, Some(_)) | (4, _) => instantiate::expand(&doc),
+        (1, None) | (2 | 3, Some(_)) | (4 | 5, _) => instantiate::expand(&doc),
         (1, Some(_)) => Err("modules require syntax version 2, 3 or 4".into()),
         (2 | 3, None) => Err("component syntax requires a module table".into()),
         _ => Err(format!("unsupported syntax version {}", doc.version)),

@@ -3,12 +3,12 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { collect } from './experiments/05-static-forwarding/build.mjs';
 
-export function syntax(entry) {
-  return collect(resolve(entry), 4);
+export function syntax(entry, version = 4) {
+  return collect(resolve(entry), version);
 }
 
-export function compile(entry, mode, runtime) {
-  const input = JSON.stringify(syntax(entry), null, 2) + '\n';
+export function compile(entry, mode, runtime, version = 5) {
+  const input = JSON.stringify(syntax(entry, version), null, 2) + '\n';
   if (mode === '--syntax') return input;
   return execFileSync('cargo', [
     'run', '-q', '--locked', '--offline', '--', mode, '-', ...(runtime ? [runtime] : []),

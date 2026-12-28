@@ -1,0 +1,18 @@
+<let/edits=0/>
+<const/subtotal=input.item.price * input.item.qty/>
+<const/net=subtotal - input.discount/>
+<const/touched=(edits > 0)/>
+
+<View class="flex-row items-center gap-2 rounded-xl bg-card p-3">
+  <View class="flex-1">
+    <Text class="font-bold">${input.item.name}</Text>
+    <Text class="text-sm text-muted-foreground">${input.currency}${input.item.price} × ${input.item.qty}</Text>
+    <if=touched>
+      <Text class="text-xs text-muted-foreground">已改 ${edits} 次</Text>
+    </if>
+  </View>
+  <Text class="font-bold">${input.currency}${net}</Text>
+  <Button class="rounded-lg bg-primary px-3 py-2" onPress(){ edits++; input.onInc() }>+</Button>
+  <Button class="rounded-lg bg-primary px-3 py-2" onPress(){ edits++; input.onDec() }>−</Button>
+  <Button class="rounded-lg bg-primary px-3 py-2" onPress=input.onRemove>✕</Button>
+</View>

@@ -98,6 +98,12 @@ v4 新增：对象字面量与对象展开、`a.b` / `a[i]`、表达式边界的
 
 `reconcile` 第 7 参改为整数位掩码 `dirty = 0`（bit 0 为行 `item`，bit `1..=30` 为子块 `captures`），只读 `index` 或局部 `let` 的项从父级 `update` 剔除，空 `update` 传 `null`；无动态读取的文本改为 `Op::StaticText` 直接 `text(...)`，不逃逸宿主改为局部 `const v{t}`。超过 30 个捕获时安全回退为粗粒度刷新。
 
+## 实验 14：完备动态组件能力（v5）
+
+`D=experiments/14-components`，依赖与 09 相同。`node "$D/build.mjs" --check` 校验 v5 `Cart`；`node --test "$D/frontend.test.mjs"` 验证 `<else-if>`/`<else>`、多 props、零闭包回调与拒绝规则；`node "$D/observe.mjs"` 观测 `立减 +10`、`+`、删行与空车切换的 JS 工作量；`nsh test "$D/Native.test.tsx" --release` 跑端到端交互。
+
+v5 在保持 v1–v4 逐字节兼容的前提下新增：`<else-if>`/`<else>`（单 `region` 锚点 + `choose` 切换）、组件多 props（字面量折叠、动态属性按位掩码独立刷新）、零参数事件回调（`onX() {}`、`input.onX()`、`onPress=input.onX` 编译期按调用环境内联）、动态组件局部 `const`（输入派生走 `update{id}`，局部 `let` 派生走 `flush{id}`，`flush()` 对已清空 `scope` 做 `!scope.length` 短路）。不支持带参回调或组件 `children` 内容。
+
 ## 编译与更新路径
 
 - `Counter.marko` → `App.js` → `App.tsx` 的副作用导入；`ControlFlow.marko` → `ControlFlow.js` 由测试单独 `open`，不要同时挂载两个示例。生成物不手改。保留 Counter 的单一文本更新场景，避免结构增删影响基线。

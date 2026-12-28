@@ -14,8 +14,8 @@ runtime = patch(runtime, '  writes.add(write);', `  trace.request++;
   const size = writes.size;
   writes.add(write);
   if (writes.size !== size) trace.enqueue++;`);
-runtime = patch(runtime, 'for (const write of writes) write(scope);',
-  'for (const write of writes) { trace.run++; write(scope); }');
+runtime = patch(runtime, '      if (!scope.length) break;\n      write(scope);',
+  '      if (!scope.length) break;\n      trace.run++; write(scope);');
 runtime = patch(runtime, '  if (scope[slot + 2] === value) return;',
   '  trace.writes.push(value); if (scope[slot + 2] === value) return;');
 

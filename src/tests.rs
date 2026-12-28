@@ -1079,6 +1079,248 @@ fn v13_static_text_and_non_escaping_locals() {
 }
 
 #[test]
+fn v14_else_and_else_if_emit_single_choose_with_per_branch_slicing() {
+    use serde_json::json;
+    let doc = json!({
+        "version": 5,
+        "declarations": [
+            {"kind": "let", "name": "a", "init": {"bool": true}},
+            {"kind": "let", "name": "b", "init": {"bool": false}},
+            {"kind": "let", "name": "x", "init": {"number": 1}},
+            {"kind": "let", "name": "y", "init": {"number": 2}}
+        ],
+        "root": {"view": [
+            {"if": {
+                "test": {"read": "a"},
+                "body": [{"text": [{"value": {"read": "x"}}]}],
+                "branches": [
+                    {"test": {"read": "b"}, "body": [{"text": [{"literal": "B"}]}]},
+                    {"body": [{"text": [{"value": {"read": "y"}}]}]}
+                ]
+            }}
+        ]}
+    });
+    let p = lower(crate::official::decode(&doc.to_string()).unwrap()).unwrap();
+    let js = p.emit();
+    assert!(js.contains(
+        "import { queue, writeText, region, choose, discard } from './nsh-marko-rt.js';"
+    ));
+    assert!(js.contains("choose(scope, 4, next, [create1, create2, create3], [update1, null, update3], [drop1, drop2, drop3],"));
+    assert!(!js.contains("function update2"));
+    assert!(js.contains("function update1(scope) {\n  write1_0(scope);\n}"));
+    assert!(js.contains("function update3(scope) {\n  write3_0(scope);\n}"));
+}
+
+#[test]
+fn v14_multi_props_and_event_callbacks_on_dynamic_components() {
+    use serde_json::json;
+    let doc = json!({
+        "version": 5,
+        "declarations": [
+            {"kind": "let", "name": "items", "init": {"array": [{"object": [{"key": "name", "value": {"string": "A"}}]}]}},
+            {"kind": "let", "name": "discount", "init": {"number": 5}}
+        ],
+        "root": {"view": [
+            {"for": {"params": ["item", "i"], "source": {"read": "items"}, "body": [
+                {"instance": {
+                    "tag": "row-card",
+                    "props": {
+                        "item": {"read": "item"},
+                        "discount": {"read": "discount"},
+                        "currency": {"string": "¥"}
+                    },
+                    "events": {
+                        "onInc": [{"target": "discount", "value": {"add": [{"read": "discount"}, {"number": 1}]}}],
+                        "onRemove": [{"target": "items", "value": {"array": []}}]
+                    }
+                }}
+            ]}}
+        ]},
+        "modules": {"row-card": {
+            "declarations": [{"kind": "let", "name": "edits", "init": {"number": 0}}],
+            "root": {"view": [
+                {"text": [{"input": "currency"}, {"value": {"member": [{"input": ["item"]}, "name"]}}]},
+                {"text": [{"value": {"input": ["discount"]}}]},
+                {"button": {"title": [{"literal": "+"}], "actions": [
+                    {"target": "edits", "value": {"increment": "edits"}},
+                    {"call": "onInc"}
+                ]}},
+                {"button": {"title": [{"literal": "x"}], "actions": [{"call": "onRemove"}]}}
+            ]}
+        }}
+    });
+    let p = lower(crate::official::decode(&doc.to_string()).unwrap()).unwrap();
+    assert_eq!(p.blocks[1].inputs.len(), 2);
+    let js = p.emit();
+    // Static currency prop is folded directly into the text writer.
+    assert!(js.contains("\"¥\" + (scope[4]).name"));
+    // Per-prop bitmask slicing: discount (bit 2) refreshes discount slot & writer; item (bit 1) refreshes item slot & writer.
+    assert!(js.contains("if (dirty & 2) scope[3] = scope[0][1];"));
+    assert!(js.contains("if (dirty & 1) {\n    scope[4] = scope[1];\n    write1_0(scope);\n  }"));
+    assert!(js.contains("if (dirty & 2) write1_1(scope);"));
+    // Callbacks inline directly to root setters without runtime closures.
+    assert!(js.contains("set1_5(scope, (+scope[5] + 1));\n    set1(scope[0], (scope[0][1] + 1));"));
+    assert!(js.contains("set0(scope[0], []);"));
+}
+
+#[test]
+fn v14_dynamic_component_local_const_input_and_local_flush() {
+    use serde_json::json;
+    let doc = json!({
+        "version": 5,
+        "declarations": [
+            {"kind": "let", "name": "items", "init": {"array": [{"object": [{"key": "price", "value": {"number": 10}}, {"key": "qty", "value": {"number": 2}}]}]}}
+        ],
+        "root": {"view": [
+            {"for": {"params": ["item"], "source": {"read": "items"}, "body": [
+                {"instance": {"tag": "c-c", "props": {"item": {"read": "item"}}}}
+            ]}}
+        ]},
+        "modules": {"c-c": {
+            "declarations": [
+                {"kind": "let", "name": "likes", "init": {"number": 0}},
+                {"kind": "const", "name": "subtotal", "init": {"mul": [{"member": [{"input": ["item"]}, "price"]}, {"member": [{"input": ["item"]}, "qty"]}]}},
+                {"kind": "const", "name": "doubled", "init": {"mul": [{"read": "likes"}, {"number": 2}]}}
+            ],
+            "root": {"view": [
+                {"text": [{"value": {"read": "subtotal"}}]},
+                {"text": [{"value": {"read": "doubled"}}]},
+                {"button": {"title": [{"literal": "+"}], "actions": [{"target": "likes", "value": {"increment": "likes"}}]}}
+            ]}
+        }}
+    });
+    let p = lower(crate::official::decode(&doc.to_string()).unwrap()).unwrap();
+    assert!(p.has_local_flush(1));
+    let js = p.emit();
+    // Local flush handles likes -> doubled -> write1_1.
+    assert!(js.contains("function flush1(scope)"));
+    assert!(js.contains("queue(scope, flush1);"));
+    // Parent update1 handles item -> subtotal -> write1_0 (without touching doubled).
+    assert!(js.contains("function update1(scope)"));
+    assert!(js.contains("const next5 = ((scope[3]).price * (scope[3]).qty);"));
+    assert!(js.contains("if (changed5) write1_0(scope);"));
+}
+
+#[test]
+fn v14_nested_components_and_fixed_root_multi_props() {
+    use serde_json::json;
+    let doc = json!({
+        "version": 5,
+        "declarations": [{"kind": "let", "name": "n", "init": {"number": 1}}],
+        "root": {"view": [
+            {"instance": {
+                "tag": "outer-box",
+                "props": {"count": {"read": "n"}, "label": {"string": "Total"}},
+                "events": {"onBump": [{"target": "n", "value": {"increment": "n"}}]}
+            }}
+        ]},
+        "modules": {
+            "outer-box": {
+                "declarations": [],
+                "root": {"instance": {
+                    "tag": "inner-box",
+                    "props": {"val": {"input": ["count"]}, "title": {"input": ["label"]}},
+                    "events": {"onGo": [{"call": "onBump"}]}
+                }}
+            },
+            "inner-box": {
+                "declarations": [],
+                "root": {"view": [
+                    {"text": [{"input": "title"}, {"literal": ": "}, {"input": "val"}]},
+                    {"button": {"title": [{"literal": "+1"}], "actions": [{"call": "onGo"}]}}
+                ]}
+            }
+        }
+    });
+    let p = lower(crate::official::decode(&doc.to_string()).unwrap()).unwrap();
+    let js = p.emit();
+    assert!(js.contains("\"Total: \" + scope[0]"));
+    assert!(js.contains("set0(scope, (scope[0] + 1));"));
+
+    // Cyclic component call must be rejected.
+    let cyclic = json!({
+        "version": 5,
+        "declarations": [],
+        "root": {"instance": {"tag": "a-b", "props": {"x": {"number": 1}}}},
+        "modules": {"a-b": {"declarations": [], "root": {"instance": {"tag": "a-b", "props": {"x": {"number": 2}}}}}}
+    });
+    let err = crate::official::decode(&cyclic.to_string()).unwrap_err();
+    assert!(err.contains("cyclic component"), "{err}");
+}
+
+#[test]
+fn v14_rejects_missing_props_callbacks_const_writes_and_invalid_else() {
+    use serde_json::json;
+    let compile =
+        |doc: serde_json::Value| crate::official::decode(&doc.to_string()).and_then(lower);
+    for (doc, expected) in [
+        (
+            json!({
+                "version": 5, "declarations": [],
+                "root": {"view": [{"instance": {"tag": "c-c"}}]},
+                "modules": {"c-c": {"declarations": [], "root": {"text": [{"input": "missing"}]}}}
+            }),
+            "missing input.missing",
+        ),
+        (
+            json!({
+                "version": 5, "declarations": [],
+                "root": {"view": [{"instance": {"tag": "c-c"}}]},
+                "modules": {"c-c": {"declarations": [], "root": {"button": {"title": [{"literal": "x"}], "actions": [{"call": "onNope"}]}}}}
+            }),
+            "missing event callback input.onNope",
+        ),
+        (
+            json!({
+                "version": 5, "declarations": [{"kind": "let", "name": "xs", "init": {"array": [{"number": 1}]}}],
+                "root": {"view": [{"for": {"params": ["x"], "source": {"read": "xs"}, "body": [
+                    {"instance": {"tag": "c-c", "props": {"x": {"read": "x"}}}}
+                ]}}]},
+                "modules": {"c-c": {
+                    "declarations": [{"kind": "const", "name": "c", "init": {"read": "x"}}],
+                    "root": {"button": {"title": [{"literal": "x"}], "actions": [{"target": "c", "value": {"number": 2}}]}}
+                }}
+            }),
+            "unknown binding `x`",
+        ),
+        (
+            json!({
+                "version": 5, "declarations": [{"kind": "let", "name": "xs", "init": {"array": [{"number": 1}]}}],
+                "root": {"view": [{"for": {"params": ["x"], "source": {"read": "xs"}, "body": [
+                    {"instance": {"tag": "c-c", "props": {"x": {"read": "x"}}}}
+                ]}}]},
+                "modules": {"c-c": {
+                    "declarations": [{"kind": "const", "name": "c", "init": {"input": ["x"]}}],
+                    "root": {"button": {"title": [{"literal": "x"}], "actions": [{"target": "c", "value": {"number": 2}}]}}
+                }}
+            }),
+            "read-only const",
+        ),
+        (
+            json!({
+                "version": 5, "declarations": [{"kind": "let", "name": "a", "init": {"bool": true}}],
+                "root": {"view": [{"if": {"test": {"read": "a"}, "body": [{"text": [{"literal": "A"}]}], "branches": [
+                    {"body": [{"text": [{"literal": "B"}]}]},
+                    {"test": {"read": "a"}, "body": [{"text": [{"literal": "C"}]}]}
+                ]}}]}
+            }),
+            "<else> must be the last branch",
+        ),
+        (
+            json!({
+                "version": 4, "declarations": [],
+                "root": {"view": [{"instance": {"tag": "c-c", "title": "A", "props": {"x": {"number": 1}}}}]},
+                "modules": {"c-c": {"declarations": [], "root": {"text": [{"literal": "ok"}]}}}
+            }),
+            "props and events require syntax version 5",
+        ),
+    ] {
+        let err = compile(doc).unwrap_err();
+        assert!(err.contains(expected), "got `{err}`, expected `{expected}`");
+    }
+}
+
+#[test]
 fn generated_entries_match_sources() {
     for (src, js) in [
         (

@@ -13,7 +13,11 @@ function flush() {
   const batch = pending;
   pending = new Map();
   for (const [scope, writes] of batch) {
-    for (const write of writes) write(scope);
+    if (!scope.length) continue;
+    for (const write of writes) {
+      if (!scope.length) break;
+      write(scope);
+    }
   }
 }
 
@@ -45,6 +49,25 @@ export function region(scope, slot, parent, before) {
 
 // An if is a zero/one-row region. Unkeyed for rows keep their native nodes by
 // position. Each repeated block has a flat [outer, item, index, ...nodes] scope.
+// Multi-branch conditional sharing one region anchor. state is [] or [branch, childScope].
+export function choose(scope, slot, branch, creates, updates, drops, dirty = 0) {
+  const state = scope[slot + 2];
+  const prev = state.length ? state[0] : -1;
+  if (prev !== branch) {
+    if (prev >= 0) drops[prev](state[1]);
+    if (branch >= 0) {
+      const child = [scope, true, 0];
+      creates[branch](child, scope[slot], scope[slot + 1]);
+      state[0] = branch;
+      state[1] = child;
+    } else {
+      state.length = 0;
+    }
+  } else if (branch >= 0 && dirty && updates[branch]) {
+    updates[branch](state[1], dirty << 1);
+  }
+}
+
 export function reconcile(scope, slot, values, create, update, drop, dirty = 0) {
   if (!Array.isArray(values)) throw new TypeError("<for> expects an array");
   const rows = scope[slot + 2];

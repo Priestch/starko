@@ -1,6 +1,6 @@
 //! 语义分析：把名字解析成 (定义所在块, 槽位)，把读取集合反转成更新路径。
 use crate::Result;
-use crate::parser::{Expr, Node, Template};
+use crate::parser::{self, Expr, Node, Template};
 use crate::update::{Route, UpdatePlan};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -80,6 +80,14 @@ pub struct Binding {
     pub derived_from: Option<Reads>,
 }
 
+#[derive(Debug)]
+pub struct DerivedSlot {
+    pub slot: usize,
+    pub name: String,
+    pub init: Value,
+    pub reads: Reads,
+}
+
 #[derive(Debug, Default)]
 pub struct Block {
     pub depth: usize,
@@ -91,6 +99,10 @@ pub struct Block {
     pub captures: Reads,
     // Component input slots: evaluated on create, refreshed on row update.
     pub inputs: Vec<(usize, Value, Reads)>,
+    // Component-local const derivations: evaluated on create, updated on input/local change.
+    pub derived: Vec<DerivedSlot>,
+    // For id > 0 blocks with has_local_flush: maps local let slot -> dirty boolean slot.
+    pub local_dirty_flags: BTreeMap<usize, usize>,
     pub dirty_inits: Vec<usize>,
 }
 
@@ -101,6 +113,7 @@ pub enum Op {
     Press(NodeRef, Vec<(SetterId, Value)>),
     Insert(Option<NodeRef>, NodeRef), // None: 挂到外层区域的锚点前
     Region(Option<NodeRef>, usize, usize),
+    SwitchRegion(Option<NodeRef>, usize, Vec<usize>),
     Write(usize),
     StaticText(NodeRef, Vec<Value>),
     // Component-local state, initialized in the row's create function.
@@ -134,6 +147,11 @@ pub enum Target {
         child: usize,
         source: Value,
         conditional: bool,
+        dirty_slot: Option<usize>,
+    },
+    Switch {
+        slot: usize,
+        branches: Vec<(Option<Value>, usize)>,
         dirty_slot: Option<usize>,
     },
 }
@@ -231,12 +249,14 @@ pub fn lower(template: Template) -> Result<Program> {
         updates: UpdatePlan::default(),
         static_numeric: plan.static_numeric,
     };
-    program.node(template.root, &env, 0, None)?;
+    let no_events = BTreeMap::new();
+    program.node(template.root, &env, &no_events, 0, None)?;
     program.updates = UpdatePlan::build(
         &program.bindings,
         &mut program.blocks[0],
         plan.static_numeric,
     );
+    program.alloc_local_flush_flags();
     program.alloc_dirty_slots();
     Ok(program)
 }
@@ -246,6 +266,36 @@ impl Program {
         self.locals
             .iter()
             .any(|l| l.block == block && l.slot == slot)
+    }
+
+    pub fn switch_captures(&self, branches: &[(Option<Value>, usize)]) -> Reads {
+        let mut caps = Reads::new();
+        for (_, child) in branches {
+            caps.extend(&self.blocks[*child].captures);
+        }
+        caps
+    }
+
+    pub fn local_dep(&self, id: usize, slot: Slot) -> bool {
+        if slot.block != id {
+            return false;
+        }
+        if self.is_local(id, slot.index) {
+            return true;
+        }
+        self.blocks[id]
+            .derived
+            .iter()
+            .find(|d| d.slot == slot.index)
+            .is_some_and(|d| d.reads.iter().any(|&s| self.local_dep(id, s)))
+    }
+
+    pub fn has_local_flush(&self, id: usize) -> bool {
+        id > 0
+            && self.blocks[id]
+                .derived
+                .iter()
+                .any(|d| d.reads.iter().any(|&s| self.local_dep(id, s)))
     }
 
     pub fn block_fine(&self, id: usize) -> bool {
@@ -286,11 +336,45 @@ impl Program {
         {
             return self.reads_mask(id, reads);
         }
+        if let Some(d) = self.blocks[id]
+            .derived
+            .iter()
+            .find(|d| d.slot == slot.index)
+        {
+            return self.reads_mask(id, &d.reads);
+        }
         0
     }
 
     pub fn reads_mask(&self, id: usize, reads: &Reads) -> u32 {
         reads.iter().fold(0, |acc, &s| acc | self.slot_mask(id, s))
+    }
+
+    fn alloc_local_flush_flags(&mut self) {
+        for id in 1..self.blocks.len() {
+            if !self.has_local_flush(id) {
+                continue;
+            }
+            let mut needed = BTreeSet::new();
+            for d in &self.blocks[id].derived {
+                for &s in &d.reads {
+                    if s.block == id && self.is_local(id, s.index) {
+                        needed.insert(s.index);
+                    }
+                }
+            }
+            for w in &self.blocks[id].writers {
+                for &s in &w.reads {
+                    if s.block == id && self.is_local(id, s.index) {
+                        needed.insert(s.index);
+                    }
+                }
+            }
+            for slot_idx in needed {
+                let flag = self.blocks[id].alloc(1);
+                self.blocks[id].local_dirty_flags.insert(slot_idx, flag);
+            }
+        }
     }
 
     fn alloc_dirty_slots(&mut self) {
@@ -308,8 +392,17 @@ impl Program {
                         } else if id == 0 {
                             caps.len() > 1 || self.blocks[0].writers[w_idx].reads != *caps
                         } else {
-                            caps.iter()
-                                .any(|s| s.block == id && self.is_local(id, s.index))
+                            caps.iter().any(|&s| self.local_dep(id, s))
+                        }
+                    }
+                    Target::Switch { branches, .. } => {
+                        let caps = self.switch_captures(branches);
+                        if caps.is_empty() || caps.len() > MAX_MASK_CAPTURES {
+                            false
+                        } else if id == 0 {
+                            true
+                        } else {
+                            caps.iter().any(|&s| self.local_dep(id, s))
                         }
                     }
                     Target::Text(..) => false,
@@ -317,23 +410,81 @@ impl Program {
                 if needs_slot {
                     let ds = self.blocks[id].alloc(1);
                     self.blocks[id].dirty_inits.push(ds);
-                    if let Target::Region { dirty_slot, .. } =
-                        &mut self.blocks[id].writers[w_idx].target
-                    {
-                        *dirty_slot = Some(ds);
+                    match &mut self.blocks[id].writers[w_idx].target {
+                        Target::Region { dirty_slot, .. } | Target::Switch { dirty_slot, .. } => {
+                            *dirty_slot = Some(ds);
+                        }
+                        Target::Text(..) => {}
                     }
                 }
             }
         }
     }
 
-    fn node(&mut self, node: Node, env: &Env, id: usize, parent: Option<NodeRef>) -> Result<()> {
+    fn bind_actions(
+        &self,
+        actions: Vec<parser::Action>,
+        env: &Env,
+        events: &BTreeMap<String, Vec<(SetterId, Value)>>,
+    ) -> Result<Vec<(SetterId, Value)>> {
+        let mut updates = Vec::new();
+        for action in actions {
+            match action {
+                parser::Action::Assign(action) => {
+                    let slot = match lookup(env, &action.target)? {
+                        Access::Slot {
+                            slot,
+                            writable: true,
+                        } => slot,
+                        Access::Slot { slot, .. } if slot.block != 0 && slot.index <= 2 => {
+                            return Err(format!("read-only loop parameter `{}`", action.target));
+                        }
+                        _ => return Err(format!("read-only const `{}`", action.target)),
+                    };
+                    // 事件读取不属于渲染依赖；点击时才读取当时的值。
+                    let value = bind(action.value, env, &mut Reads::new())?;
+                    // Only the numeric subset proves that ++ needs no coercion.
+                    let value = match value {
+                        Expr::Increment(x) if self.static_numeric => {
+                            Expr::Binary("+", x, Box::new(Expr::Number(1)))
+                        }
+                        other => other,
+                    };
+                    let setter = if slot.block == 0 {
+                        SetterId::Root(slot.index)
+                    } else {
+                        SetterId::Local {
+                            block: slot.block,
+                            slot: slot.index,
+                        }
+                    };
+                    updates.push((setter, value));
+                }
+                parser::Action::Call(name) => {
+                    let bound = events
+                        .get(&name)
+                        .ok_or_else(|| format!("missing event callback input.{name}"))?;
+                    updates.extend(bound.iter().cloned());
+                }
+            }
+        }
+        Ok(updates)
+    }
+
+    fn node(
+        &mut self,
+        node: Node,
+        env: &Env,
+        events: &BTreeMap<String, Vec<(SetterId, Value)>>,
+        id: usize,
+        parent: Option<NodeRef>,
+    ) -> Result<()> {
         match node {
             Node::View(class, children) => {
                 let host = alloc_host(&mut self.blocks[id], id, parent);
                 self.blocks[id].mount.push(Op::Create(host, "view", class));
                 for child in children {
-                    self.node(child, env, id, Some(host))?;
+                    self.node(child, env, events, id, Some(host))?;
                 }
                 self.blocks[id].mount.push(Op::Insert(parent, host));
             }
@@ -359,68 +510,49 @@ impl Program {
                 }
             }
             Node::Button(class, title, actions) => {
+                let updates = self.bind_actions(actions, env, events)?;
                 let host = alloc_host(&mut self.blocks[id], id, parent);
                 // The button look is a host concern: overridable per call, one default.
                 let class = class.unwrap_or_else(|| "rounded-lg bg-primary px-5 py-3".into());
                 self.blocks[id]
                     .mount
                     .push(Op::Create(host, "view", Some(class)));
-                let mut updates = vec![];
-                for action in actions {
-                    let slot = match lookup(env, &action.target)? {
-                        Access::Slot {
-                            slot,
-                            writable: true,
-                        } => slot,
-                        Access::Slot { slot, .. } if slot.block != 0 => {
-                            return Err(format!("read-only loop parameter `{}`", action.target));
-                        }
-                        _ => return Err(format!("read-only const `{}`", action.target)),
-                    };
-                    // 事件读取不属于渲染依赖；点击时才读取当时的值。
-                    let value = bind(action.value, env, &mut Reads::new())?;
-                    // Only the numeric subset proves that ++ needs no coercion.
-                    let value = match value {
-                        Expr::Increment(x) if self.static_numeric => {
-                            Expr::Binary("+", x, Box::new(Expr::Number(1)))
-                        }
-                        other => other,
-                    };
-                    // Root binding i lives at root slot i; a component-local
-                    // state slot addresses its own block's setter.
-                    let setter = if slot.block == 0 {
-                        SetterId::Root(slot.index)
-                    } else {
-                        SetterId::Local {
-                            block: slot.block,
-                            slot: slot.index,
-                        }
-                    };
-                    updates.push((setter, value));
-                }
                 self.blocks[id].mount.push(Op::Press(host, updates));
                 self.node(
                     Node::Text(Some("text-primary-foreground".into()), title),
                     env,
+                    events,
                     id,
                     Some(host),
                 )?;
                 self.blocks[id].mount.push(Op::Insert(parent, host));
             }
-            Node::If(test, children) => self.region(id, parent, env, vec![], test, children)?,
-            Node::For(params, source, children) => {
-                self.region(id, parent, env, params, source, children)?
+            Node::If(test, children) => {
+                self.region(id, parent, env, events, vec![], test, children)?
             }
-            Node::Component { decls, input, body } => {
+            Node::Switch(branches) => self.switch(id, parent, env, events, branches)?,
+            Node::For(params, source, children) => {
+                self.region(id, parent, env, events, params, source, children)?
+            }
+            Node::Component {
+                decls,
+                inputs,
+                events: comp_events,
+                body,
+            } => {
+                let mut child_events = BTreeMap::new();
+                for (name, actions) in comp_events {
+                    child_events.insert(name, self.bind_actions(actions, env, events)?);
+                }
                 // A dynamic instance keeps its state in the enclosing row scope:
                 // allocated with the row, cleared by its drop, re-initialized on
                 // remount. The env is private: outer names never resolve here.
                 let mut inner: Env = BTreeMap::new();
-                if let Some((name, caller)) = input {
-                    // An input prop binds in the CALLER's environment, before the
-                    // private one takes over; its reads become row captures.
+                for (name, caller) in inputs {
+                    // Input props bind in the CALLER's environment, before the
+                    // private one takes over; their reads become row captures.
                     let mut reads = Reads::new();
-                    let value = bind(caller.clone(), env, &mut reads)?;
+                    let value = bind(caller, env, &mut reads)?;
                     let slot = Slot {
                         block: id,
                         index: self.blocks[id].alloc(1),
@@ -440,36 +572,65 @@ impl Program {
                     );
                 }
                 for decl in decls {
-                    let init = bind(decl.init, &inner, &mut Reads::new())?;
-                    let slot = Slot {
-                        block: id,
-                        index: self.blocks[id].alloc(1),
-                    };
-                    self.blocks[id].mount.push(Op::Define(slot.index, init));
-                    self.locals.push(Local {
-                        block: id,
-                        slot: slot.index,
-                        name: decl.name.clone(),
-                    });
-                    inner.insert(
-                        decl.name,
-                        Access::Slot {
-                            slot,
-                            writable: true,
-                        },
-                    );
+                    if decl.derived {
+                        let mut reads = Reads::new();
+                        let init = bind(decl.init, &inner, &mut reads)?;
+                        let slot = Slot {
+                            block: id,
+                            index: self.blocks[id].alloc(1),
+                        };
+                        let block = &mut self.blocks[id];
+                        block.mount.push(Op::Define(slot.index, init.clone()));
+                        block
+                            .captures
+                            .extend(reads.iter().copied().filter(|s| s.block != id));
+                        block.derived.push(DerivedSlot {
+                            slot: slot.index,
+                            name: decl.name.clone(),
+                            init,
+                            reads,
+                        });
+                        inner.insert(
+                            decl.name,
+                            Access::Slot {
+                                slot,
+                                writable: false,
+                            },
+                        );
+                    } else {
+                        let init = bind(decl.init, &inner, &mut Reads::new())?;
+                        let slot = Slot {
+                            block: id,
+                            index: self.blocks[id].alloc(1),
+                        };
+                        self.blocks[id].mount.push(Op::Define(slot.index, init));
+                        self.locals.push(Local {
+                            block: id,
+                            slot: slot.index,
+                            name: decl.name.clone(),
+                        });
+                        inner.insert(
+                            decl.name,
+                            Access::Slot {
+                                slot,
+                                writable: true,
+                            },
+                        );
+                    }
                 }
-                self.node(*body, &inner, id, parent)?;
+                self.node(*body, &inner, &child_events, id, parent)?;
             }
         }
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn region(
         &mut self,
         id: usize,
         parent: Option<NodeRef>,
         env: &Env,
+        events: &BTreeMap<String, Vec<(SetterId, Value)>>,
         params: Vec<String>,
         source: Expr,
         children: Vec<Node>,
@@ -500,7 +661,7 @@ impl Program {
             ..Block::default()
         });
         for node in children {
-            self.node(node, &local, child, None)?;
+            self.node(node, &local, events, child, None)?;
         }
         let mut reads = self.blocks[child].captures.clone();
         let source = bind(source, env, &mut reads)?;
@@ -515,6 +676,48 @@ impl Program {
                 child,
                 source,
                 conditional,
+                dirty_slot: None,
+            },
+        );
+        Ok(())
+    }
+
+    fn switch(
+        &mut self,
+        id: usize,
+        parent: Option<NodeRef>,
+        env: &Env,
+        events: &BTreeMap<String, Vec<(SetterId, Value)>>,
+        branches: Vec<(Option<Expr>, Vec<Node>)>,
+    ) -> Result<()> {
+        let mut reads = Reads::new();
+        let mut lowered = Vec::with_capacity(branches.len());
+        let mut child_ids = Vec::with_capacity(branches.len());
+        for (test, children) in branches {
+            let test = test.map(|t| bind(t, env, &mut reads)).transpose()?;
+            let child = self.blocks.len();
+            self.blocks.push(Block {
+                depth: self.blocks[id].depth + 1,
+                conditional: true,
+                slots: 3,
+                ..Block::default()
+            });
+            for node in children {
+                self.node(node, env, events, child, None)?;
+            }
+            reads.extend(self.blocks[child].captures.iter().copied());
+            lowered.push((test, child));
+            child_ids.push(child);
+        }
+        let block = &mut self.blocks[id];
+        let slot = block.alloc(3);
+        block.mount.push(Op::SwitchRegion(parent, slot, child_ids));
+        block.writer(
+            id,
+            reads,
+            Target::Switch {
+                slot,
+                branches: lowered,
                 dirty_slot: None,
             },
         );
@@ -572,6 +775,20 @@ impl Program {
                     String::new()
                 };
                 println!("  input scope[{slot}] = {value:?}{mask}");
+            }
+            for d in &block.derived {
+                let mask = if id > 0 && self.block_fine(id) {
+                    format!(" (mask {:#b})", self.reads_mask(id, &d.reads))
+                } else {
+                    String::new()
+                };
+                println!(
+                    "  derived {} scope[{}] = {:?} <- {:?}{mask}",
+                    d.name, d.slot, d.init, d.reads
+                );
+            }
+            if !block.local_dirty_flags.is_empty() {
+                println!("  local_dirty_flags: {:?}", block.local_dirty_flags);
             }
             for op in &block.mount {
                 if let Op::Write(i) = op {

@@ -1,7 +1,7 @@
 //! Declaration identities shared by lowering and the static-section analysis.
 //! Only a pure static section can discard or move computations.
 use crate::Result;
-use crate::parser::{Declaration, Expr, Node, Template};
+use crate::parser::{Action, Declaration, Expr, Node, Template};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Display, Formatter};
 
@@ -93,11 +93,14 @@ fn check_section(node: &Node) -> Result<()> {
         Node::View(_, children) => children.iter().try_for_each(check_section),
         Node::Text(_, parts) if parts.iter().all(part) => Ok(()),
         Node::Button(_, title, actions)
-            if title.iter().all(part) && actions.iter().all(|a| numeric(&a.value)) =>
+            if title.iter().all(part)
+                && actions
+                    .iter()
+                    .all(|a| matches!(a, Action::Assign(a) if numeric(&a.value))) =>
         {
             Ok(())
         }
-        Node::If(..) | Node::For(..) | Node::Component { .. } => {
+        Node::If(..) | Node::Switch(..) | Node::For(..) | Node::Component { .. } => {
             Err("--semantic requires a static section; if/for are not supported".into())
         }
         _ => Err(NUMERIC_ERROR.into()),
@@ -214,6 +217,11 @@ impl Plan {
                 }
                 let mut events = vec![];
                 for action in actions {
+                    let Action::Assign(action) = action else {
+                        return Err(
+                            "--semantic requires a static section; if/for are not supported".into(),
+                        );
+                    };
                     let target = lookup(env, &action.target)?;
                     // Check the authored declaration before following any aliases.
                     if self.bindings[target.0].kind != Kind::State {
@@ -226,7 +234,7 @@ impl Plan {
                 }
                 self.handlers.push(events);
             }
-            Node::If(..) | Node::For(..) | Node::Component { .. } => {
+            Node::If(..) | Node::Switch(..) | Node::For(..) | Node::Component { .. } => {
                 return Err(
                     "--semantic requires a static section; if/for are not supported".into(),
                 );

@@ -1,6 +1,7 @@
 //! 小语法的递归下降解析器。标签内读标记，Text 内保留空格，${...} 内切换到表达式。
 //! 这里只构造语法树，不决定变量存在哪，也不拼接 JS。
 use crate::Result;
+use std::collections::BTreeMap;
 
 #[derive(Debug)]
 pub struct Template {
@@ -15,24 +16,33 @@ pub struct Declaration {
     pub derived: bool,
 }
 
+#[derive(Clone, Debug)]
+pub enum Action {
+    Assign(Assignment),
+    Call(String),
+}
+
 #[derive(Debug)]
 pub enum Node {
     View(Option<String>, Vec<Node>),
     Text(Option<String>, Vec<Expr>),
-    Button(Option<String>, Vec<Expr>, Vec<Assignment>),
+    Button(Option<String>, Vec<Expr>, Vec<Action>),
     If(Expr, Vec<Node>),
+    Switch(Vec<(Option<Expr>, Vec<Node>)>),
     For(Vec<String>, Expr, Vec<Node>),
     // A dynamic component instance: private declarations plus its root host,
     // bound to the enclosing block's per-row scope by ir::lower.
     Component {
         decls: Vec<Declaration>,
-        // (slot name, caller expression): a per-row input prop.
-        input: Option<(String, Expr)>,
+        // (slot name, caller expression): per-row input props.
+        inputs: Vec<(String, Expr)>,
+        // (event name, actions bound in caller environment): inlined callbacks.
+        events: BTreeMap<String, Vec<Action>>,
         body: Box<Node>,
     },
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Assignment {
     pub target: String,
     pub value: Expr,
@@ -310,7 +320,7 @@ impl Parser<'_> {
                         self.expect("=")?;
                         self.expr(0)?
                     };
-                    actions.push(Assignment { target, value });
+                    actions.push(Action::Assign(Assignment { target, value }));
                     if !self.take(";") {
                         self.expect("}")?;
                         break;

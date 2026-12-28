@@ -16,16 +16,19 @@ fn validate_name(name: &str) -> Result<()> {
 }
 
 #[derive(Clone, Default)]
-struct Lexical<'a> {
-    title: Option<&'a str>,
-    // The slot name a dynamic input.item resolves to inside this component.
-    input_name: Option<String>,
+struct Lexical {
+    in_instance: bool,
+    static_props: BTreeMap<String, Expr>,
+    dynamic_props: BTreeMap<String, String>,
+    static_events: BTreeMap<String, Vec<ParserAction>>,
+    dynamic_events: BTreeSet<String>,
     version: u32,
     dynamic: bool,
     names: BTreeMap<String, String>,
+    call_stack: BTreeSet<String>,
 }
 
-impl Lexical<'_> {
+impl Lexical {
     fn resolve(&self, name: &str) -> Result<String> {
         // v1/v2 have no instance locals; defer binding checks to ir::lower.
         if self.version < 3 {
@@ -54,25 +57,41 @@ impl Lexical<'_> {
             Local(name) if in_sum => Expr::Local(name.clone()),
             Local(name) => return Err(format!("`{name}` is not bound here")),
             Input(chain) => {
-                if chain.len() == 1 && chain[0] == "title" {
-                    return Ok(Expr::String(
-                        self.title.ok_or("no input.title at root")?.into(),
-                    ));
-                }
-                if chain.first().map(|s| s.as_str()) == Some("item") {
-                    let name = self
-                        .input_name
-                        .as_ref()
-                        .ok_or("input.item requires an item call site")?;
-                    let mut e = Expr::Read(name.clone());
-                    for field in &chain[1..] {
-                        e = Expr::Member(Box::new(e), field.clone());
+                if self.version < 5 {
+                    if chain.len() == 1 && chain[0] == "title" {
+                        return self
+                            .static_props
+                            .get("title")
+                            .cloned()
+                            .ok_or_else(|| "no input.title at root".into());
                     }
-                    return Ok(e);
+                    if chain.first().map(|s| s.as_str()) == Some("item") {
+                        let name = self
+                            .dynamic_props
+                            .get("item")
+                            .ok_or("input.item requires an item call site")?;
+                        let mut e = Expr::Read(name.clone());
+                        for field in &chain[1..] {
+                            e = Expr::Member(Box::new(e), field.clone());
+                        }
+                        return Ok(e);
+                    }
+                    return Err(format!("unsupported input.{}", chain.join(".")));
                 }
-                return Err(format!("unsupported input.{}", chain.join(".")));
+                let key = &chain[0];
+                let mut e = if let Some(val) = self.static_props.get(key) {
+                    val.clone()
+                } else if let Some(name) = self.dynamic_props.get(key) {
+                    Expr::Read(name.clone())
+                } else {
+                    return Err(format!("missing input.{key}"));
+                };
+                for field in &chain[1..] {
+                    e = Expr::Member(Box::new(e), field.clone());
+                }
+                return Ok(e);
             }
-            _ if self.version != 4 => return Err("expression requires syntax version 4".into()),
+            _ if self.version < 4 => return Err("expression requires syntax version 4".into()),
             Rem(l, r) => Expr::Binary("%", sub(l)?, sub(r)?),
             Eq(l, r) => Expr::Binary("===", sub(l)?, sub(r)?),
             Ne(l, r) => Expr::Binary("!==", sub(l)?, sub(r)?),
@@ -116,30 +135,88 @@ impl Lexical<'_> {
     fn parts(&self, parts: &[Part]) -> Result<Vec<Expr>> {
         let mut out = Vec::new();
         for part in parts {
+            let owned;
             let text = match part {
                 Part::Value(n) => {
                     out.push(self.expr(n)?);
                     continue;
                 }
                 Part::Literal(s) => s.as_str(),
-                Part::Input(field) if field == "title" => {
-                    self.title.ok_or("no input.title at root")?
+                Part::Input(field) if self.version < 5 => {
+                    if field == "title" {
+                        let Some(Expr::String(s)) = self.static_props.get("title") else {
+                            return Err("no input.title at root".into());
+                        };
+                        s.as_str()
+                    } else if field == "item" {
+                        // The input becomes a per-row slot read; ir binds the slot.
+                        let name = self
+                            .dynamic_props
+                            .get("item")
+                            .ok_or("input.item requires an item call site")?;
+                        out.push(Expr::Read(name.into()));
+                        continue;
+                    } else {
+                        return Err(format!("unsupported input.{field}"));
+                    }
                 }
-                Part::Input(field) if field == "item" => {
-                    // The input becomes a per-row slot read; ir binds the slot.
-                    let name = self
-                        .input_name
-                        .as_deref()
-                        .ok_or("input.item requires an item call site")?;
-                    out.push(Expr::Read(name.into()));
-                    continue;
+                Part::Input(field) => {
+                    if let Some(val) = self.static_props.get(field) {
+                        if let Expr::String(s) = val {
+                            owned = s.clone();
+                            owned.as_str()
+                        } else {
+                            out.push(val.clone());
+                            continue;
+                        }
+                    } else if let Some(name) = self.dynamic_props.get(field) {
+                        out.push(Expr::Read(name.into()));
+                        continue;
+                    } else {
+                        return Err(format!("missing input.{field}"));
+                    }
                 }
-                Part::Input(field) => return Err(format!("unsupported input.{field}")),
             };
             if let Some(Expr::String(prev)) = out.last_mut() {
                 prev.push_str(text);
             } else {
                 out.push(Expr::String(text.into()));
+            }
+        }
+        Ok(out)
+    }
+
+    fn resolve_actions(&self, actions: &[Action]) -> Result<Vec<ParserAction>> {
+        let mut out = Vec::new();
+        for a in actions {
+            match a {
+                Action::Assign(a) => {
+                    let target = self.resolve(&a.target)?;
+                    let value = match &a.value {
+                        Expression::Increment(name) if self.version >= 4 && name == &a.target => {
+                            Expr::Increment(Box::new(Expr::Read(self.resolve(name)?)))
+                        }
+                        value => self.expr(value)?,
+                    };
+                    out.push(ParserAction::Assign(Assignment { target, value }));
+                }
+                Action::Call(c) => {
+                    if self.version < 5 {
+                        return Err("event callbacks require syntax version 5".into());
+                    }
+                    if self.dynamic {
+                        if !self.dynamic_events.contains(&c.call) {
+                            return Err(format!("missing event callback input.{}", c.call));
+                        }
+                        out.push(ParserAction::Call(c.call.clone()));
+                    } else {
+                        let resolved = self
+                            .static_events
+                            .get(&c.call)
+                            .ok_or_else(|| format!("missing event callback input.{}", c.call))?;
+                        out.extend(resolved.iter().cloned());
+                    }
+                }
             }
         }
         Ok(out)
@@ -190,57 +267,178 @@ impl Expansion {
 
     fn node(&mut self, doc: &Document, host: &Host, env: &Lexical) -> Result<Node> {
         Ok(match host {
-            Host::Instance { tag, title, item } => {
-                if !matches!(doc.version, 3 | 4) {
-                    return Err("static instances require syntax version 3 or 4".into());
-                }
-                match (title, item) {
-                    (Some(_), None) | (None, Some(_)) => {}
-                    _ => {
-                        return Err(format!("<{tag}>: expected a static title or an item prop"));
-                    }
-                }
-                if !env.dynamic && env.title.is_some() {
-                    return Err("static instances require a fixed root call site".into());
-                }
-                if !env.dynamic && item.is_some() {
-                    return Err("input props require a dynamic call site".into());
+            Host::Instance {
+                tag,
+                title,
+                item,
+                props,
+                events,
+            } => {
+                if !matches!(doc.version, 3..=5) {
+                    return Err("static instances require syntax version 3, 4 or 5".into());
                 }
                 let module = doc
                     .modules
                     .as_ref()
                     .and_then(|m| m.get(tag))
                     .ok_or_else(|| format!("missing component <{tag}>"))?;
-                if env.dynamic {
-                    // Same definition, other strategy: the instance's state is
-                    // allocated in the region's row scope by ir::lower, not in
-                    // the root. Keep module-local names; the env stays private.
-                    let mut input = None;
-                    let mut input_name = None;
-                    if let Some(caller) = item {
-                        let mut name = "__input".to_string();
-                        while module.declarations.iter().any(|d| d.name == name) {
-                            name.push('_');
-                        }
-                        // The prop expression resolves in the CALLER's env.
-                        input = Some((name.clone(), env.expr(caller)?));
-                        input_name = Some(name);
+                if doc.version < 5 {
+                    if props.is_some() || events.is_some() {
+                        return Err("props and events require syntax version 5".into());
                     }
+                    match (title, item) {
+                        (Some(_), None) | (None, Some(_)) => {}
+                        _ => {
+                            return Err(format!(
+                                "<{tag}>: expected a static title or an item prop"
+                            ));
+                        }
+                    }
+                    if !env.dynamic && env.in_instance {
+                        return Err("static instances require a fixed root call site".into());
+                    }
+                    if !env.dynamic && item.is_some() {
+                        return Err("input props require a dynamic call site".into());
+                    }
+                    if env.dynamic {
+                        let mut dynamic_props = BTreeMap::new();
+                        let mut static_props = BTreeMap::new();
+                        let mut inputs = Vec::new();
+                        if let Some(t) = title {
+                            static_props.insert("title".into(), Expr::String(t.clone()));
+                        }
+                        if let Some(caller) = item {
+                            let mut name = "__input".to_string();
+                            while module.declarations.iter().any(|d| d.name == name) {
+                                name.push('_');
+                            }
+                            inputs.push((name.clone(), env.expr(caller)?));
+                            dynamic_props.insert("item".into(), name);
+                        }
+                        let mut child = Lexical {
+                            in_instance: true,
+                            static_props,
+                            dynamic_props,
+                            version: doc.version,
+                            dynamic: true,
+                            ..Lexical::default()
+                        };
+                        let mut decls = Vec::new();
+                        for Decl { kind, name, init } in &module.declarations {
+                            validate_name(name)?;
+                            if !matches!(kind, Kind::Let) {
+                                return Err(format!(
+                                    "<{tag}>: const needs a fixed lifetime; use let inside dynamic components"
+                                ));
+                            }
+                            if child.names.contains_key(name) {
+                                return Err(format!("duplicate state `{name}`"));
+                            }
+                            let init = child.expr(init)?;
+                            child.names.insert(name.clone(), name.clone());
+                            decls.push(Declaration {
+                                name: name.clone(),
+                                init,
+                                derived: false,
+                            });
+                        }
+                        let body = self
+                            .node(doc, &module.root, &child)
+                            .map_err(|e| format!("<{tag}> dynamic instance: {e}"))?;
+                        return Ok(Node::Component {
+                            decls,
+                            inputs,
+                            events: BTreeMap::new(),
+                            body: Box::new(body),
+                        });
+                    }
+                    let Some(title) = title else {
+                        return Err("<{tag}>: a fixed call site needs a static title".into());
+                    };
+                    let id = self.next_instance;
+                    self.next_instance += 1;
+                    let mut static_props = BTreeMap::new();
+                    static_props.insert("title".into(), Expr::String(title.clone()));
                     let mut child = Lexical {
-                        title: title.as_deref(),
-                        input_name,
+                        in_instance: true,
+                        static_props,
+                        version: doc.version,
+                        ..Lexical::default()
+                    };
+                    return self
+                        .declare(&mut child, &module.declarations, Some(id))
+                        .and_then(|()| self.node(doc, &module.root, &child))
+                        .map_err(|e| format!("<{tag}> instance {id}: {e}"));
+                }
+
+                // v5: multi-props, event callbacks, nested components, dynamic const.
+                if env.call_stack.contains(tag) {
+                    return Err(format!("cyclic component <{tag}>"));
+                }
+                let mut child_stack = env.call_stack.clone();
+                child_stack.insert(tag.clone());
+
+                let mut raw_props = BTreeMap::new();
+                if let Some(t) = title {
+                    raw_props.insert("title".into(), Expr::String(t.clone()));
+                }
+                if let Some(caller) = item {
+                    if raw_props.contains_key("item") {
+                        return Err(format!("<{tag}>: duplicate prop `item`"));
+                    }
+                    raw_props.insert("item".into(), env.expr(caller)?);
+                }
+                if let Some(map) = props {
+                    for (k, v) in map {
+                        validate_name(k)?;
+                        if raw_props.contains_key(k) {
+                            return Err(format!("<{tag}>: duplicate prop `{k}`"));
+                        }
+                        raw_props.insert(k.clone(), env.expr(v)?);
+                    }
+                }
+                let mut resolved_events = BTreeMap::new();
+                if let Some(map) = events {
+                    for (k, actions) in map {
+                        validate_name(k)?;
+                        if raw_props.contains_key(k) {
+                            return Err(format!("<{tag}>: `{k}` cannot be both prop and event"));
+                        }
+                        resolved_events.insert(k.clone(), env.resolve_actions(actions)?);
+                    }
+                }
+
+                if env.dynamic {
+                    let mut static_props = BTreeMap::new();
+                    let mut dynamic_props = BTreeMap::new();
+                    let mut inputs = Vec::new();
+                    for (prop_name, val) in raw_props {
+                        if matches!(val, Expr::String(_) | Expr::Number(_) | Expr::Bool(_)) {
+                            static_props.insert(prop_name, val);
+                        } else {
+                            let mut slot_name = format!("__input_{prop_name}");
+                            while module.declarations.iter().any(|d| d.name == slot_name) {
+                                slot_name.push('_');
+                            }
+                            dynamic_props.insert(prop_name, slot_name.clone());
+                            inputs.push((slot_name, val));
+                        }
+                    }
+                    let dynamic_events: BTreeSet<String> =
+                        resolved_events.keys().cloned().collect();
+                    let mut child = Lexical {
+                        in_instance: true,
+                        static_props,
+                        dynamic_props,
+                        dynamic_events,
                         version: doc.version,
                         dynamic: true,
+                        call_stack: child_stack,
                         ..Lexical::default()
                     };
                     let mut decls = Vec::new();
                     for Decl { kind, name, init } in &module.declarations {
                         validate_name(name)?;
-                        if !matches!(kind, Kind::Let) {
-                            return Err(format!(
-                                "<{tag}>: const needs a fixed lifetime; use let inside dynamic components"
-                            ));
-                        }
                         if child.names.contains_key(name) {
                             return Err(format!("duplicate state `{name}`"));
                         }
@@ -249,7 +447,7 @@ impl Expansion {
                         decls.push(Declaration {
                             name: name.clone(),
                             init,
-                            derived: false,
+                            derived: matches!(kind, Kind::Const),
                         });
                     }
                     let body = self
@@ -257,19 +455,40 @@ impl Expansion {
                         .map_err(|e| format!("<{tag}> dynamic instance: {e}"))?;
                     return Ok(Node::Component {
                         decls,
-                        input,
+                        inputs,
+                        events: resolved_events,
                         body: Box::new(body),
                     });
                 }
-                let Some(title) = title else {
-                    return Err("<{tag}>: a fixed call site needs a static title".into());
-                };
+
                 let id = self.next_instance;
                 self.next_instance += 1;
-                // Never inherit the caller's names. Bind only this module's declarations.
+                let mut static_props = BTreeMap::new();
+                let mut dynamic_props = BTreeMap::new();
+                for (prop_name, val) in raw_props {
+                    if matches!(val, Expr::String(_) | Expr::Number(_) | Expr::Bool(_)) {
+                        static_props.insert(prop_name, val);
+                    } else {
+                        let mut fresh = format!("local{id}__in_{prop_name}");
+                        while self.used.contains(&fresh) {
+                            fresh.push('_');
+                        }
+                        self.used.insert(fresh.clone());
+                        self.declarations.push(Declaration {
+                            name: fresh.clone(),
+                            init: val,
+                            derived: true,
+                        });
+                        dynamic_props.insert(prop_name, fresh);
+                    }
+                }
                 let mut child = Lexical {
-                    title: Some(title.as_str()),
+                    in_instance: true,
+                    static_props,
+                    dynamic_props,
+                    static_events: resolved_events,
                     version: doc.version,
+                    call_stack: child_stack,
                     ..Lexical::default()
                 };
                 self.declare(&mut child, &module.declarations, Some(id))
@@ -277,9 +496,9 @@ impl Expansion {
                     .map_err(|e| format!("<{tag}> instance {id}: {e}"))?
             }
             Host::Call { tag, value } => {
-                if !matches!(doc.version, 2 | 4) || env.dynamic {
+                if !matches!(doc.version, 2 | 4 | 5) || env.dynamic {
                     return Err(
-                        "forwarding calls require syntax version 2 or 4 and a fixed lifetime"
+                        "forwarding calls require syntax version 2, 4 or 5 and a fixed lifetime"
                             .into(),
                     );
                 }
@@ -296,7 +515,7 @@ impl Expansion {
                 title,
                 actions,
             } => {
-                if doc.version != 4 && class.is_some() {
+                if doc.version < 4 && class.is_some() {
                     return Err("button class requires syntax version 4".into());
                 }
                 let title = match title {
@@ -313,25 +532,10 @@ impl Expansion {
                 {
                     return Err("empty button label".into());
                 }
-                let actions = actions
-                    .iter()
-                    .map(|a| {
-                        Ok(Assignment {
-                            target: env.resolve(&a.target)?,
-                            value: match &a.value {
-                                Expression::Increment(name)
-                                    if doc.version == 4 && name == &a.target =>
-                                {
-                                    Expr::Increment(Box::new(Expr::Read(env.resolve(name)?)))
-                                }
-                                value => env.expr(value)?,
-                            },
-                        })
-                    })
-                    .collect::<Result<_>>()?;
+                let actions = env.resolve_actions(actions)?;
                 Node::Button(class.clone(), title, actions)
             }
-            _ if doc.version != 4 => return Err("host requires syntax version 4".into()),
+            _ if doc.version < 4 => return Err("host requires syntax version 4".into()),
             Host::Styled { class, host } => match host.as_ref() {
                 Host::View(children) => {
                     Node::View(Some(class.clone()), self.children(doc, children, env)?)
@@ -339,7 +543,11 @@ impl Expansion {
                 Host::Text(parts) => Node::Text(Some(class.clone()), env.parts(parts)?),
                 _ => return Err("class requires View or Text".into()),
             },
-            Host::If { test, body } => {
+            Host::If {
+                test,
+                body,
+                branches,
+            } => {
                 if body.is_empty() {
                     return Err("empty if body".into());
                 }
@@ -347,7 +555,28 @@ impl Expansion {
                     dynamic: true,
                     ..env.clone()
                 };
-                Node::If(env.expr(test)?, self.children(doc, body, &child)?)
+                if let Some(extra) = branches {
+                    if doc.version < 5 {
+                        return Err("else/else-if branches require syntax version 5".into());
+                    }
+                    if extra.is_empty() {
+                        return Err("expected nonempty branches".into());
+                    }
+                    let mut all = vec![(Some(env.expr(test)?), self.children(doc, body, &child)?)];
+                    for (idx, b) in extra.iter().enumerate() {
+                        if b.body.is_empty() {
+                            return Err("empty branch body".into());
+                        }
+                        if b.test.is_none() && idx + 1 != extra.len() {
+                            return Err("<else> must be the last branch".into());
+                        }
+                        let cond = b.test.as_ref().map(|t| env.expr(t)).transpose()?;
+                        all.push((cond, self.children(doc, &b.body, &child)?));
+                    }
+                    Node::Switch(all)
+                } else {
+                    Node::If(env.expr(test)?, self.children(doc, body, &child)?)
+                }
             }
             Host::For {
                 params,

@@ -313,10 +313,18 @@ local0_selected = scope[2] -> write0_6 ← 根部固定实例 Fixed（v3 静态�
 - **降低编译税**：无动态读取的 `<Text>` 与静态按钮标题改为 `Op::StaticText`，直接 `insert(host, text(...))`，省去 writer 与 3 个槽位；不逃逸到 `drop` 的宿主节点改为局部 `const v{t}`（`NodeRef::Local`）；按块引用裁剪 `nsh:rt` / 运行时导入并去掉多余 `"" + `。`Cart.js` release 体积从 4709 B 降至 4391 B。
 - **观测验证**：`node experiments/13-region-slicing/observe.mjs` 验证 `RustControlFlow.js` 点 `+2` 时仅调用 `Count: 2` 的 `writeText`，`Add` 时已有行 `update2` 为 0 次；`Mixed.js` 点 `Pick 1 (0)` 跳过行内按钮文本；`Slice.js` 点 `Tax+1` 仅更新含税价格、`Select 1` 为 0 次 `writeText`、`Edit 0` 仅更新第 0 行并保留局部 `赞 1`。
 
+## 15. 实验 14：完备动态组件能力（syntax v5）
+
+`experiments/14-components/` 引入 syntax v5（向后兼容 v1–v4，所有 15 个早期入口在 v5 下仍逐字节一致），把实验 11 的购物车拆分为根状态 + `<cart-item>`（动态行组件）+ `<cart-summary>`（固定根组件）：
+
+- **`<else>` / `<else-if>`（`choose`）**：前端将相邻条件分支规约为 `branches`，IR 生成 `Op::SwitchRegion` + `Target::Switch`，共享一个 `region` 锚点并按分支下标重映射外层位掩码。
+- **多 props 与零闭包事件回调**：静态字面量 props 直接折叠进文本/表达式；动态 props 分配独立输入槽并按位掩码独立刷新（`discount` 变化只更新 `net`，不重跑 `name` 与 `price × qty`）。事件属性 `onX() { ... }`、`input.onX()`、`onPress=input.onX` 在调用者环境中预绑定后直接内联到 `onPress`，跨任意组件嵌套深度通过 `outer(depth - owner_depth)` 寻址。
+- **动态组件局部 `const`**：依赖 `input` 的 `const`（如 `subtotal`、`net`）进入 `update{id}` 并做 `!Object.is` 门控；依赖局部 `let` 的 `const`（如 `touched = edits > 0`）生成每块独立 `flush{id}`。`nsh-marko-rt.js` 的 `flush()` 增加 `!scope.length` 守卫，确保同微任务内回调删行后不会访问已清空的 `scope`。
+
 ## 手写解析器边界与后续问题
 
 这是手写的教学子集，不是完整 Marko 或 JS 解析器。当前要求单个宿主根；`View`、`Text` 支持可选的双引号常量 class；Button 使用 `title=... onPress() { ... }` 的顺序。支持 ASCII 标识符、整数、布尔值、无转义的双引号字符串、数组、展开、`.length`、两个整数参数的 `.slice`、部分运算符和赋值。复合属性表达式加括号。`++` 用于数值计数器。遇到不支持的语法先补测试，不要把原文直接拼回 JS。
 
 后续值得推进的方向：
-1. **Keyed `<for>` 列表与组件身份迁移**：当前列表按位置复用，实验 10/13 的行级组件状态都绑定在下标位置；支持 `by=` 后可让组件状态随数据身份迁移。
-2. **完备动态组件能力**：支持多 props、回调事件传参、动态组件内局部 `const` 以及 `<else>` 分支。
+1. **Keyed `<for>` 列表（`by=`）与组件身份迁移**：当前列表按位置复用，实验 10/13/14 的行级组件状态都绑定在下标位置；支持 `by=` 后可让组件状态随数据身份迁移。
+2. **工程化收口（统一 Starko CLI）**：将 `official.mjs` + Rust 后端收口为统一 CLI，支持直接编译 `.marko` 到文件、`--check` 与目录构建。
