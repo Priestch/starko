@@ -19,25 +19,29 @@ npm ci
 npm ci --prefix experiments/04-official-ast-nsh --ignore-scripts
 cargo build --locked
 
-# 查看官方前端的语法树、Rust 更新计划和生成代码
-node official.mjs --syntax Counter.marko
-node official.mjs --plan Counter.marko
-node official.mjs --js Counter.marko
+# 统一 Starko CLI（build / check / inspect / dev / bundle）
+node starko.mjs inspect syntax Counter.marko
+node starko.mjs inspect plan Counter.marko
+node starko.mjs inspect js Counter.marko
 
-# 重新生成购物车并在 Linux 桌面运行
-node experiments/11-shopping-cart/build.mjs
-nsh dev experiments/11-shopping-cart/Cart.js --target linux --offline
+# 编译单个入口或整个目录，并校验产物一致性
+node starko.mjs build experiments/14-components/Cart.marko
+node starko.mjs check experiments/14-components experiments/15-keyed-list experiments/16-scale-benchmark --emit-syntax
+
+# 在 Linux 桌面热重载运行（监听 .marko 与 tags/）或打包 release 产物
+node starko.mjs dev experiments/14-components/Cart.marko -- --target linux --offline
+node starko.mjs bundle experiments/14-components/Cart.marko -- --release --out .nsh/out
 ```
 
-`official.mjs` 通过 stdin 向 Rust 传入 JSON，默认只向终端打印结果。直接让 Cargo 读取 `.marko` 文件走的是手写教学解析器。根目录的 `App.tsx` 加载早期 JS 编译器的计数器基线。
+`starko.mjs` 自动按需构建并缓存原生 `target/debug/starko` 二进制，无需每次 `cargo run`；`official.mjs` 作为兼容包装保留，直接让 Cargo 读取 `.marko` 文件仍走手写教学解析器。根目录的 `App.tsx` 加载早期 JS 编译器的计数器基线。
 
 ## 验证
 
 ```sh
-cargo test --locked --offline
-node --test experiments/*/frontend.test.mjs
-node experiments/11-shopping-cart/build.mjs --check
-nsh test --release
+npm run check:rust
+npm run check:frontend
+npm run check:builds
+npm test
 ```
 
 ## 实验与边界

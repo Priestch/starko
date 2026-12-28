@@ -336,10 +336,11 @@ local0_selected = scope[2] -> write0_6 ← 根部固定实例 Fixed（v3 静态�
 - **常规交互与大批量变更**：尽管文本替换仍有 6× ops 边界，Starko 在 `+ row0`（75 vs 145 µs）、`EditMid`（42 vs 85 µs）、全表 200 行 `Tax+1`（805 vs 1062 µs）、`Filter on/off`（1805/5289 vs 3605/9780 µs）、`Clear`（1713 vs 5485 µs）与 `Rebuild`（7077 vs 14555 µs）上均明显更快——扁平 `scope` 与编译期静态调度省去了 200 行响应式图的构建与销毁开销。
 - **LIS 消除 `SwapEnds` 退化**：在 `reconcileKeyed` 从单尾部跳过指针升级为 $O(N \log N)$ LIS 最小移动后，`SwapEnds`（首尾互换）从 `229 mountItems / 516 µs`（慢于 Signal `435 µs`）降至 **`32 mountItems / 166 µs`**（Signal `32 mountItems / 309 µs`，Starko 反超 **1.86×**）。
 
+- **工程化入口（[starko.mjs](starko.mjs)）**：统一 CLI 已收口 `official.mjs` + Rust 后端，自动按需构建并缓存原生 `target/debug/starko` 二进制，支持 `build`（含 `--out`、`--out-dir`、`--emit-syntax`、`--watch`）、`check`、`inspect`、`dev`（监听 `.marko` 与 `tags/` 并桥接 `nsh dev`）和 `bundle`（桥接 `nsh build`）。`official.mjs` 保留为兼容包装。
+
 ## 手写解析器边界与后续问题
 
 这是手写的教学子集，不是完整 Marko 或 JS 解析器。当前要求单个宿主根；`View`、`Text` 支持可选的双引号常量 class；Button 使用 `title=... onPress() { ... }` 的顺序。支持 ASCII 标识符、整数、布尔值、无转义的双引号字符串、数组、展开、`.length`、两个整数参数的 `.slice`、部分运算符和赋值。复合属性表达式加括号。`++` 用于数值计数器。遇到不支持的语法先补测试，不要把原文直接拼回 JS。
 
 后续值得推进的方向：
-1. **工程化收口（统一 Starko CLI）**：将 `official.mjs` + Rust 后端收口为统一 CLI，支持直接编译 `.marko` 到文件、`--check` 与目录构建。
-2. **NSH 引擎原语边界**：在不改引擎的前提下，实验 12 与实验 15/16 均已证实单次文本更新的 6× ops 差值来自 `nsh:rt` 0.11 缺少静态 `setText` 导出。
+1. **NSH 引擎原语边界**：在不改引擎的前提下，实验 12 与实验 15/16 均已证实单次文本更新的 6× ops 差值来自 `nsh:rt` 0.11 缺少静态 `setText` 导出。

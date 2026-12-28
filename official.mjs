@@ -1,18 +1,12 @@
-// One Source AST frontend for the native subset. Rust still owns binding and lowering.
-import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
-import { collect } from './experiments/05-static-forwarding/build.mjs';
+// Compatible wrapper over starko.mjs for older experiment scripts.
+import { compile as starkoCompile, syntax as starkoSyntax } from './starko.mjs';
 
 export function syntax(entry, version = 4) {
-  return collect(resolve(entry), version);
+  return starkoSyntax(entry, version);
 }
 
 export function compile(entry, mode, runtime, version = 5) {
-  const input = JSON.stringify(syntax(entry, version), null, 2) + '\n';
-  if (mode === '--syntax') return input;
-  return execFileSync('cargo', [
-    'run', '-q', '--locked', '--offline', '--', mode, '-', ...(runtime ? [runtime] : []),
-  ], { cwd: import.meta.dirname, input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+  return starkoCompile(entry, mode, runtime, version);
 }
 
 if (import.meta.main) {

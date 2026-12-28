@@ -2,6 +2,16 @@
   "name": "starko",
   "private": true,
   "type": "module",
+  "bin": {
+    "starko": "./starko.mjs"
+  },
+  "scripts": {
+    "starko": "node ./starko.mjs",
+    "check:rust": "cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --locked --offline",
+    "check:frontend": "node --test experiments/*/frontend.test.mjs starko.test.mjs",
+    "check:builds": "for d in 04-official-ast-nsh 05-static-forwarding 06-static-state 07-semantic-ir 08-update-plan 09-control-flow 10-dynamic-components 11-shopping-cart 13-region-slicing 14-components 15-keyed-list 16-scale-benchmark; do node experiments/$d/build.mjs --check || exit 1; done",
+    "test": "nsh test --release"
+  },
   "devDependencies": {
     "acorn": "8.15.0",
     "htmljs-parser": "5.17.1"
