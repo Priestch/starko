@@ -1,4 +1,14 @@
-# 实验 01：一次点击，为什么只更新一个标签？
+# Starko Rust 编译实验手册（实验 01–16）
+
+本手册记录 Starko 从手写教学解析器到完整 v5 编译器的全部实验推演（`v0.1.0`）：
+
+- **第 1–5 节**：词法绑定、静态切片、作用域跨越与 NSH 宿主验证（[Counter.marko](Counter.marko)、[ControlFlow.marko](ControlFlow.marko)）
+- **第 6–9 节**：Semantic IR、别名内联、DCE 剪枝与根级 Update Plan（实验 07–08C）
+- **第 10–12 节**：统一官方 Marko AST 前端、动态组件生命周期与购物车（实验 09–11）
+- **第 13–17 节**：Signal/编译/手写三组对照、按位掩码切片、v5 组件完备性、LIS Keyed 列表与 200 行规模基准（实验 12–16）
+- **工程化收口**：统一入口 [starko.mjs](starko.mjs) 与发版记录 [CHANGELOG.md](CHANGELOG.md)
+
+## 0. 实验 01：一次点击，为什么只更新一个标签？
 
 先做一个预测：`Counter.marko` 里 `count` 出现于 `${count}` 和 `count++` 两处。点击一次，编译器要安排几个写入函数？用下面三条命令看答案。它们只打印结果，不会覆盖生成物。
 

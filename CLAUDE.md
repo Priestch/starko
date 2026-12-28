@@ -31,6 +31,7 @@ JS 没有单独配置 lint。`node --check compiler.mjs`、`node --check templat
 ## 统一 CLI（starko.mjs）
 
 ```sh
+node starko.mjs --version
 node starko.mjs build <path...> [-o file | --out-dir dir] [--emit-syntax] [--check] [-w|--watch]
 node starko.mjs check <path...> [--emit-syntax]
 node starko.mjs inspect <syntax|ast|semantic|ir|plan|js> <file.marko> [--runtime path] [--version 4|5]
@@ -38,7 +39,7 @@ node starko.mjs dev <file.marko> [-- ...nshArgs]
 node starko.mjs bundle <file.marko> [-- ...nshArgs]
 ```
 
-`starko.mjs` 自动检测 `Cargo.toml`/`Cargo.lock`/`src/**/*.rs` 的 mtime 并缓存原生 `target/debug/starko` 二进制（可通过 `STARKO_BIN` 覆盖），目录扫描自动跳过 `tags/` 组件目录并计算相对 `nsh-marko-rt.js` 导入路径；`official.mjs` 委托给 `starko.mjs` 保持接口兼容。CLI 单测见 `starko.test.mjs`，快捷脚本见 `package.json`（`npm run check:rust`、`check:frontend`、`check:builds`、`test`）。
+`starko.mjs` 自动检测 `Cargo.toml`/`Cargo.lock`/`src/**/*.rs` 的 mtime 并缓存原生 `target/debug/starko` 二进制（可通过 `STARKO_BIN` 覆盖），目录扫描自动跳过 `tags/` 组件目录并计算相对 `nsh-marko-rt.js` 导入路径；`official.mjs` 委托给 `starko.mjs` 保持接口兼容。CLI 单测见 `starko.test.mjs`，快捷脚本见 `package.json`（`npm run check:rust`、`check:frontend`、`check:builds`、`test`），版本记录见 `CHANGELOG.md`。
 
 ## 实验 04：官方 Marko 前端 + Rust 后端
 

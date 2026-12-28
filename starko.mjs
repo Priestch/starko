@@ -193,6 +193,7 @@ function usage() {
     '  starko inspect <syntax|ast|semantic|ir|plan|js> <file.marko> [--runtime <path>] [--version <4|5>]',
     '  starko dev <file.marko> [-o|--out <file>] [--runtime <path>] [--version <4|5>] [-- ...nshArgs]',
     '  starko bundle <file.marko> [--js-out <file>] [--runtime <path>] [--version <4|5>] [-- ...nshArgs]',
+    '  starko -V | --version | -h | --help',
   ].join('\n');
 }
 
@@ -380,6 +381,9 @@ if (import.meta.main) {
   try {
     if (!cmd || cmd === '-h' || cmd === '--help') {
       console.log(usage());
+    } else if (cmd === '-V' || cmd === '--version') {
+      const { version } = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
+      console.log(`starko ${version}`);
     } else if (cmd === 'build') {
       runBuild(rest, false);
     } else if (cmd === 'check') {

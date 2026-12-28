@@ -175,6 +175,14 @@ test('bundle builds nsh release bundle.js and bundle.nshc', () => {
   }
 });
 
+test('--version and -V report package version', () => {
+  for (const flag of ['--version', '-V']) {
+    const res = runCli([flag]);
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(res.stdout.trim(), 'starko 0.1.0');
+  }
+});
+
 test('CLI rejects invalid arguments and syntax errors', () => {
   assert.notEqual(runCli(['unknown-cmd']).status, 0);
   assert.notEqual(runCli(['build', 'Counter.marko', 'ControlFlow.marko', '-o', 'out.js']).status, 0);
