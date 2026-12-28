@@ -27,17 +27,19 @@ node benchmarks/release-sizes.mjs
 
 | 入口 | bundle.js (B) | bundle.nshc (B) |
 |---|---:|---:|
-| JS 单计数器 | 1142 | 1501 |
-| Rust 单计数器 | 1153 | 1535 |
-| 实验 06 App / Direct 各自 | 1487 | 1919 |
-| 实验 04 App（Doubled） | 1151 | 1591 |
-| 实验 04 Batch | 1783 | 2281 |
-| 实验 08B Chain / Pruned / Direct（Arithmetic）各自 | 1052 | 1420 |
-| 实验 08C Intersection | 2007 | 2455 |
-| 实验 08C Retained | 1866 | 2403 |
-| 实验 11 Cart（编译） | 4721 | 5362 |
-| 实验 12 SignalCart（官方 TSX + signal） | 2587 | 3424 |
-| 实验 12 CartHand（手写静态） | 3479 | 4190 |
+| JS 单计数器 | 1130 | 1489 |
+| Rust 单计数器（实验 13 后；原 1153 / 1535） | 1091 | 1478 |
+| 实验 06 App / Direct 各自（实验 13 后；原 1487 / 1919） | 1355 | 1794 |
+| 实验 04 App（Doubled）（实验 13 后；原 1151 / 1591） | 1090 | 1521 |
+| 实验 04 Batch（实验 13 后；原 1783 / 2281） | 1663 | 2151 |
+| 实验 08B Chain / Pruned / Direct（Arithmetic）各自（实验 13 后；原 1052 / 1420） | 993 | 1365 |
+| 实验 08C Intersection（实验 13 后；原 2007 / 2455） | 1792 | 2214 |
+| 实验 08C Retained（实验 13 后；原 1866 / 2403） | 1743 | 2271 |
+| 实验 11 Cart（编译；实验 13 后；原 4721 / 5362） | 4391 | 5164 |
+| 实验 12 SignalCart（官方 TSX + signal） | 2575 | 3412 |
+| 实验 12 CartHand（手写静态） | 3497 | 4320 |
+
+> 上表为 `nsh 0.11.1 (9b9260c)` 下实验 13 消减编译税后的实测体积；括号内为此前 `0.11.0 (02c8f4f)` 历史基线。实验 13 详情见 [13 的 analysis](../experiments/13-region-slicing/analysis.md)。
 
 08C 分组前 App 为 1134 / 1552 B，Intersection 为 1997 / 2425 B，Retained 为 1867 / 2410 B。前两者增加一个模块级函数，后者在已有 `update0` 中合并条件。调度计数见 [08C 对照](../RUST-LAB.md)，不能把减少队列操作等同于减小产物或降低耗时。
 

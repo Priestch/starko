@@ -4,10 +4,18 @@ use crate::parser::{Expr, Node, Template};
 use crate::update::{Route, UpdatePlan};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub const MAX_MASK_CAPTURES: usize = 30;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Slot {
     pub block: usize,
     pub index: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NodeRef {
+    Scope(usize),
+    Local(usize),
 }
 
 // Read ownership and write permission are independent: a const alias of
@@ -75,22 +83,26 @@ pub struct Binding {
 #[derive(Debug, Default)]
 pub struct Block {
     pub depth: usize,
+    pub conditional: bool,
     pub slots: usize,
+    pub temps: usize,
     pub mount: Vec<Op>,
     pub writers: Vec<Writer>,
     pub captures: Reads,
     // Component input slots: evaluated on create, refreshed on row update.
-    pub inputs: Vec<(usize, Value)>,
+    pub inputs: Vec<(usize, Value, Reads)>,
+    pub dirty_inits: Vec<usize>,
 }
 
 #[derive(Debug)]
 pub enum Op {
-    Create(usize, &'static str, Option<String>),
+    Create(NodeRef, &'static str, Option<String>),
     // Root setters are indexed by binding; local ones by block and slot.
-    Press(usize, Vec<(SetterId, Value)>),
-    Insert(Option<usize>, usize), // None: 挂到外层区域的锚点前
-    Region(Option<usize>, usize, usize),
+    Press(NodeRef, Vec<(SetterId, Value)>),
+    Insert(Option<NodeRef>, NodeRef), // None: 挂到外层区域的锚点前
+    Region(Option<NodeRef>, usize, usize),
     Write(usize),
+    StaticText(NodeRef, Vec<Value>),
     // Component-local state, initialized in the row's create function.
     Define(usize, Value),
 }
@@ -122,6 +134,7 @@ pub enum Target {
         child: usize,
         source: Value,
         conditional: bool,
+        dirty_slot: Option<usize>,
     },
 }
 
@@ -130,6 +143,11 @@ impl Block {
         let first = self.slots;
         self.slots += width;
         first
+    }
+    pub(crate) fn temp(&mut self) -> usize {
+        let id = self.temps;
+        self.temps += 1;
+        id
     }
     fn writer(&mut self, id: usize, reads: Reads, target: Target) {
         self.captures.extend(reads.iter().filter(|s| s.block != id));
@@ -142,6 +160,14 @@ impl Block {
             .iter()
             .enumerate()
             .filter_map(move |(i, w)| w.reads.contains(&slot).then_some(i))
+    }
+}
+
+fn alloc_host(block: &mut Block, id: usize, parent: Option<NodeRef>) -> NodeRef {
+    if id != 0 && parent.is_none() {
+        NodeRef::Scope(block.alloc(1))
+    } else {
+        NodeRef::Local(block.temp())
     }
 }
 
@@ -211,37 +237,134 @@ pub fn lower(template: Template) -> Result<Program> {
         &mut program.blocks[0],
         plan.static_numeric,
     );
+    program.alloc_dirty_slots();
     Ok(program)
 }
 
 impl Program {
-    fn node(&mut self, node: Node, env: &Env, id: usize, parent: Option<usize>) -> Result<()> {
-        let block = &mut self.blocks[id];
+    pub fn is_local(&self, block: usize, slot: usize) -> bool {
+        self.locals
+            .iter()
+            .any(|l| l.block == block && l.slot == slot)
+    }
+
+    pub fn block_fine(&self, id: usize) -> bool {
+        self.blocks[id].captures.len() <= MAX_MASK_CAPTURES
+    }
+
+    pub fn possible_bits(&self, id: usize) -> u32 {
+        let item_bit = if self.blocks[id].conditional { 0 } else { 1 };
+        let cap_bits = ((1u32 << self.blocks[id].captures.len()) - 1) << 1;
+        item_bit | cap_bits
+    }
+
+    pub fn capture_bit(&self, child: usize, slot: Slot) -> Option<u32> {
+        if !self.block_fine(child) {
+            return None;
+        }
+        let k = self.blocks[child]
+            .captures
+            .iter()
+            .position(|&s| s == slot)?;
+        Some(1u32 << k)
+    }
+
+    pub fn slot_mask(&self, id: usize, slot: Slot) -> u32 {
+        if slot.block != id {
+            return self.capture_bit(id, slot).map_or(0, |b| b << 1);
+        }
+        if slot.index == 1 {
+            return if self.blocks[id].conditional { 0 } else { 1 };
+        }
+        if slot.index == 2 {
+            return 0;
+        }
+        if let Some((_, _, reads)) = self.blocks[id]
+            .inputs
+            .iter()
+            .find(|(s, _, _)| *s == slot.index)
+        {
+            return self.reads_mask(id, reads);
+        }
+        0
+    }
+
+    pub fn reads_mask(&self, id: usize, reads: &Reads) -> u32 {
+        reads.iter().fold(0, |acc, &s| acc | self.slot_mask(id, s))
+    }
+
+    fn alloc_dirty_slots(&mut self) {
+        let ordered = self.updates.ordered();
+        for id in 0..self.blocks.len() {
+            if id == 0 && ordered {
+                continue;
+            }
+            for w_idx in 0..self.blocks[id].writers.len() {
+                let needs_slot = match &self.blocks[id].writers[w_idx].target {
+                    Target::Region { child, .. } => {
+                        let caps = &self.blocks[*child].captures;
+                        if caps.is_empty() || caps.len() > MAX_MASK_CAPTURES {
+                            false
+                        } else if id == 0 {
+                            caps.len() > 1 || self.blocks[0].writers[w_idx].reads != *caps
+                        } else {
+                            caps.iter()
+                                .any(|s| s.block == id && self.is_local(id, s.index))
+                        }
+                    }
+                    Target::Text(..) => false,
+                };
+                if needs_slot {
+                    let ds = self.blocks[id].alloc(1);
+                    self.blocks[id].dirty_inits.push(ds);
+                    if let Target::Region { dirty_slot, .. } =
+                        &mut self.blocks[id].writers[w_idx].target
+                    {
+                        *dirty_slot = Some(ds);
+                    }
+                }
+            }
+        }
+    }
+
+    fn node(&mut self, node: Node, env: &Env, id: usize, parent: Option<NodeRef>) -> Result<()> {
         match node {
             Node::View(class, children) => {
-                let host = block.alloc(1);
-                block.mount.push(Op::Create(host, "view", class));
+                let host = alloc_host(&mut self.blocks[id], id, parent);
+                self.blocks[id].mount.push(Op::Create(host, "view", class));
                 for child in children {
                     self.node(child, env, id, Some(host))?;
                 }
                 self.blocks[id].mount.push(Op::Insert(parent, host));
             }
             Node::Text(class, parts) => {
-                let host = block.alloc(3); // Text 宿主、raw text、上一次的字符串
-                block.mount.push(Op::Create(host, "text", class));
                 let mut reads = Reads::new();
                 let parts = parts
                     .into_iter()
                     .map(|e| bind(e, env, &mut reads))
                     .collect::<Result<_>>()?;
-                block.writer(id, reads, Target::Text(host, parts));
-                block.mount.push(Op::Insert(parent, host));
+                if reads.is_empty() {
+                    let host = alloc_host(&mut self.blocks[id], id, parent);
+                    let block = &mut self.blocks[id];
+                    block.mount.push(Op::Create(host, "text", class));
+                    block.mount.push(Op::StaticText(host, parts));
+                    block.mount.push(Op::Insert(parent, host));
+                } else {
+                    let block = &mut self.blocks[id];
+                    let slot = block.alloc(3); // Text 宿主、raw text、上一次的字符串
+                    let host = NodeRef::Scope(slot);
+                    block.mount.push(Op::Create(host, "text", class));
+                    block.writer(id, reads, Target::Text(slot, parts));
+                    block.mount.push(Op::Insert(parent, host));
+                }
             }
             Node::Button(class, title, actions) => {
-                let host = block.alloc(1);
+                let host = alloc_host(&mut self.blocks[id], id, parent);
                 // The button look is a host concern: overridable per call, one default.
                 let class = class.unwrap_or_else(|| "rounded-lg bg-primary px-5 py-3".into());
-                block.mount.push(Op::Create(host, "view", Some(class)));
+                self.blocks[id]
+                    .mount
+                    .push(Op::Create(host, "view", Some(class)));
                 let mut updates = vec![];
                 for action in actions {
                     let slot = match lookup(env, &action.target)? {
@@ -275,7 +398,7 @@ impl Program {
                     };
                     updates.push((setter, value));
                 }
-                block.mount.push(Op::Press(host, updates));
+                self.blocks[id].mount.push(Op::Press(host, updates));
                 self.node(
                     Node::Text(Some("text-primary-foreground".into()), title),
                     env,
@@ -304,10 +427,10 @@ impl Program {
                     };
                     let block = &mut self.blocks[id];
                     block.mount.push(Op::Define(slot.index, value.clone()));
-                    block.inputs.push((slot.index, value));
                     block
                         .captures
-                        .extend(reads.into_iter().filter(|s| s.block != id));
+                        .extend(reads.iter().copied().filter(|s| s.block != id));
+                    block.inputs.push((slot.index, value, reads));
                     inner.insert(
                         name,
                         Access::Slot {
@@ -345,7 +468,7 @@ impl Program {
     fn region(
         &mut self,
         id: usize,
-        parent: Option<usize>,
+        parent: Option<NodeRef>,
         env: &Env,
         params: Vec<String>,
         source: Expr,
@@ -372,6 +495,7 @@ impl Program {
         // 子块前三项是运行时提供的 [outer, item, index]，不复制外部状态。
         self.blocks.push(Block {
             depth: self.blocks[id].depth + 1,
+            conditional,
             slots: 3,
             ..Block::default()
         });
@@ -391,6 +515,7 @@ impl Program {
                 child,
                 source,
                 conditional,
+                dirty_slot: None,
             },
         );
         Ok(())
@@ -430,16 +555,38 @@ impl Program {
         }
         for (id, block) in self.blocks.iter().enumerate() {
             println!(
-                "\nblock {id}: {} slots, captures {:?}",
-                block.slots, block.captures
+                "\nblock {id}: {} slots, {} temps, captures {:?}, dirty_inits {:?}",
+                block.slots, block.temps, block.captures, block.dirty_inits
             );
-            for (slot, value) in &block.inputs {
-                println!("  input scope[{slot}] = {value:?}");
+            if id > 0 {
+                if self.block_fine(id) {
+                    println!("  possible_bits: {:#b}", self.possible_bits(id));
+                } else {
+                    println!("  update: coarse (> {} captures)", MAX_MASK_CAPTURES);
+                }
+            }
+            for (slot, value, reads) in &block.inputs {
+                let mask = if id > 0 && self.block_fine(id) {
+                    format!(" (mask {:#b})", self.reads_mask(id, reads))
+                } else {
+                    String::new()
+                };
+                println!("  input scope[{slot}] = {value:?}{mask}");
             }
             for op in &block.mount {
                 if let Op::Write(i) = op {
                     let w = &block.writers[*i];
-                    println!("  write{id}_{i}: {:?} <- {:?}", w.target, w.reads);
+                    let mask = if id > 0 && self.block_fine(id) {
+                        let m = self.reads_mask(id, &w.reads);
+                        if m == 0 {
+                            " [update: none]".into()
+                        } else {
+                            format!(" [mask {m:#b}]")
+                        }
+                    } else {
+                        String::new()
+                    };
+                    println!("  write{id}_{i}: {:?} <- {:?}{mask}", w.target, w.reads);
                 } else {
                     println!("  {op:?}");
                 }

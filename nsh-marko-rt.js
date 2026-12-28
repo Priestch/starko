@@ -45,7 +45,7 @@ export function region(scope, slot, parent, before) {
 
 // An if is a zero/one-row region. Unkeyed for rows keep their native nodes by
 // position. Each repeated block has a flat [outer, item, index, ...nodes] scope.
-export function reconcile(scope, slot, values, create, update, drop, capturesOuter) {
+export function reconcile(scope, slot, values, create, update, drop, dirty = 0) {
   if (!Array.isArray(values)) throw new TypeError("<for> expects an array");
   const rows = scope[slot + 2];
   while (rows.length > values.length) drop(rows.pop());
@@ -55,9 +55,11 @@ export function reconcile(scope, slot, values, create, update, drop, capturesOut
       const row = [scope, item, i];
       create(row, scope[slot], scope[slot + 1]);
       rows.push(row);
-    } else if (capturesOuter || !Object.is(rows[i][1], item)) {
-      rows[i][1] = item;
-      update(rows[i]);
+    } else {
+      const changed = !Object.is(rows[i][1], item);
+      if (changed) rows[i][1] = item;
+      const bits = (dirty << 1) | (changed ? 1 : 0);
+      if (bits && update) update(rows[i], bits);
     }
   }
 }

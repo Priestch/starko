@@ -1,0 +1,461 @@
+{
+  "version": 4,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "items",
+      "init": {
+        "array": [
+          {
+            "object": [
+              {
+                "key": "name",
+                "value": {
+                  "string": "键盘"
+                }
+              },
+              {
+                "key": "price",
+                "value": {
+                  "number": 399
+                }
+              }
+            ]
+          },
+          {
+            "object": [
+              {
+                "key": "name",
+                "value": {
+                  "string": "鼠标"
+                }
+              },
+              {
+                "key": "price",
+                "value": {
+                  "number": 129
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "let",
+      "name": "tax",
+      "init": {
+        "number": 10
+      }
+    },
+    {
+      "kind": "let",
+      "name": "selected",
+      "init": {
+        "number": 0
+      }
+    },
+    {
+      "kind": "let",
+      "name": "show",
+      "init": {
+        "bool": true
+      }
+    }
+  ],
+  "root": {
+    "styled": {
+      "class": "flex-1 justify-center gap-4 bg-background p-6",
+      "host": {
+        "view": [
+          {
+            "styled": {
+              "class": "items-center gap-1",
+              "host": {
+                "view": [
+                  {
+                    "styled": {
+                      "class": "text-center text-2xl font-bold",
+                      "host": {
+                        "text": [
+                          {
+                            "literal": "实验 13 · 区域内细粒度更新"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "styled": {
+                      "class": "text-sm text-muted-foreground",
+                      "host": {
+                        "text": [
+                          {
+                            "literal": "位掩码切片与编译税消减"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "styled": {
+              "class": "flex-row gap-2",
+              "host": {
+                "view": [
+                  {
+                    "button": {
+                      "title": [
+                        {
+                          "literal": "Tax+1"
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "target": "tax",
+                          "value": {
+                            "increment": "tax"
+                          }
+                        }
+                      ],
+                      "class": "flex-1 rounded-lg bg-primary px-3 py-2"
+                    }
+                  },
+                  {
+                    "button": {
+                      "title": [
+                        {
+                          "literal": "Select 1"
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "target": "selected",
+                          "value": {
+                            "number": 1
+                          }
+                        }
+                      ],
+                      "class": "flex-1 rounded-lg bg-primary px-3 py-2"
+                    }
+                  },
+                  {
+                    "button": {
+                      "title": [
+                        {
+                          "literal": "Add"
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "target": "items",
+                          "value": {
+                            "array": [
+                              {
+                                "spread": {
+                                  "read": "items"
+                                }
+                              },
+                              {
+                                "object": [
+                                  {
+                                    "key": "name",
+                                    "value": {
+                                      "string": "线材"
+                                    }
+                                  },
+                                  {
+                                    "key": "price",
+                                    "value": {
+                                      "number": 49
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "class": "flex-1 rounded-lg bg-primary px-3 py-2"
+                    }
+                  },
+                  {
+                    "button": {
+                      "title": [
+                        {
+                          "literal": "Edit 0"
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "target": "items",
+                          "value": {
+                            "array": [
+                              {
+                                "object": [
+                                  {
+                                    "key": "name",
+                                    "value": {
+                                      "string": "客制化键盘"
+                                    }
+                                  },
+                                  {
+                                    "key": "price",
+                                    "value": {
+                                      "number": 599
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "spread": {
+                                  "slice": [
+                                    {
+                                      "read": "items"
+                                    },
+                                    {
+                                      "number": 1
+                                    },
+                                    {
+                                      "length": {
+                                        "read": "items"
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "class": "flex-1 rounded-lg bg-primary px-3 py-2"
+                    }
+                  },
+                  {
+                    "button": {
+                      "title": [
+                        {
+                          "literal": "Toggle"
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "target": "show",
+                          "value": {
+                            "not": {
+                              "read": "show"
+                            }
+                          }
+                        }
+                      ],
+                      "class": "flex-1 rounded-lg bg-primary px-3 py-2"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "test": {
+                "read": "show"
+              },
+              "body": [
+                {
+                  "styled": {
+                    "class": "self-center text-sm text-muted-foreground",
+                    "host": {
+                      "text": [
+                        {
+                          "literal": "共 "
+                        },
+                        {
+                          "value": {
+                            "length": {
+                              "read": "items"
+                            }
+                          }
+                        },
+                        {
+                          "literal": " 项"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "for": {
+                    "params": [
+                      "item",
+                      "i"
+                    ],
+                    "source": {
+                      "read": "items"
+                    },
+                    "body": [
+                      {
+                        "styled": {
+                          "class": "flex-row items-center gap-2 rounded-xl bg-card p-3",
+                          "host": {
+                            "view": [
+                              {
+                                "instance": {
+                                  "tag": "item-badge",
+                                  "item": {
+                                    "read": "item"
+                                  }
+                                }
+                              },
+                              {
+                                "styled": {
+                                  "class": "font-bold",
+                                  "host": {
+                                    "text": [
+                                      {
+                                        "literal": "含税 ¥"
+                                      },
+                                      {
+                                        "value": {
+                                          "add": [
+                                            {
+                                              "member": [
+                                                {
+                                                  "read": "item"
+                                                },
+                                                "price"
+                                              ]
+                                            },
+                                            {
+                                              "read": "tax"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              {
+                                "if": {
+                                  "test": {
+                                    "eq": [
+                                      {
+                                        "read": "selected"
+                                      },
+                                      {
+                                        "read": "i"
+                                      }
+                                    ]
+                                  },
+                                  "body": [
+                                    {
+                                      "styled": {
+                                        "class": "font-bold text-primary",
+                                        "host": {
+                                          "text": [
+                                            {
+                                              "literal": "已选中"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "modules": {
+    "item-badge": {
+      "declarations": [
+        {
+          "kind": "let",
+          "name": "likes",
+          "init": {
+            "number": 0
+          }
+        }
+      ],
+      "root": {
+        "styled": {
+          "class": "flex-1 flex-row items-center gap-2",
+          "host": {
+            "view": [
+              {
+                "styled": {
+                  "class": "font-bold",
+                  "host": {
+                    "text": [
+                      {
+                        "value": {
+                          "member": [
+                            {
+                              "input": [
+                                "item"
+                              ]
+                            },
+                            "name"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "styled": {
+                  "class": "text-sm text-muted-foreground",
+                  "host": {
+                    "text": [
+                      {
+                        "literal": "赞 "
+                      },
+                      {
+                        "value": {
+                          "read": "likes"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "button": {
+                  "title": [
+                    {
+                      "literal": "+赞"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "target": "likes",
+                      "value": {
+                        "increment": "likes"
+                      }
+                    }
+                  ],
+                  "class": "rounded-lg bg-primary px-3 py-1"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

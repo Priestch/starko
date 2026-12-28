@@ -305,8 +305,18 @@ local0_selected = scope[2] -> write0_6 ← 根部固定实例 Fixed（v3 静态�
 
 **结论的边界。** workCounts 是确定性工作量，不是耗时/内存/GC；未测大规模列表；A 组只代表一种惯用写法。本基准不能支撑「静态编译更快」的说法——它支撑的是：行为等价前提下，编译产物的更新路径编译期完全确定、可解释（`--plan`）、无运行时图构建，代价是可量化的 ops 税与体积税。
 
+## 14. 实验 13：区域内细粒度更新与降低编译税
+
+`experiments/13-region-slicing/` 解决了下方曾留下的问题：外层状态变化时，捕获它的区域内部不再无差别重跑全部行内 writer；同时消减了静态文本、空 `update` 和非逃逸宿主槽位的编译税。
+
+- **静态位掩码切片**：`reconcile` 末参从布尔改为整数 `dirty = 0`，在每行合并为 `(dirty << 1) | (changed ? 1 : 0)`（bit 0 为行 `item`，bit `1..=30` 对应子块 `captures`）。Direct 模式在父块分配 `dirty_slot`，setter 用 `|=` 置位、writer 读后清零；Ordered 模式直接由 `update0` 把 `changed{i}` 拼成掩码传入。只读 `index` 或组件局部 `let` 的项掩码为 0，从父级 `update{id}` 剔除；全掩码等于 `possible_bits(id)` 时省略 `if` 守卫；空 `update` 省略函数并传 `null`。超过 30 个捕获时安全回退到粗粒度 `update(scope)`。
+- **降低编译税**：无动态读取的 `<Text>` 与静态按钮标题改为 `Op::StaticText`，直接 `insert(host, text(...))`，省去 writer 与 3 个槽位；不逃逸到 `drop` 的宿主节点改为局部 `const v{t}`（`NodeRef::Local`）；按块引用裁剪 `nsh:rt` / 运行时导入并去掉多余 `"" + `。`Cart.js` release 体积从 4709 B 降至 4391 B。
+- **观测验证**：`node experiments/13-region-slicing/observe.mjs` 验证 `RustControlFlow.js` 点 `+2` 时仅调用 `Count: 2` 的 `writeText`，`Add` 时已有行 `update2` 为 0 次；`Mixed.js` 点 `Pick 1 (0)` 跳过行内按钮文本；`Slice.js` 点 `Tax+1` 仅更新含税价格、`Select 1` 为 0 次 `writeText`、`Edit 0` 仅更新第 0 行并保留局部 `赞 1`。
+
 ## 手写解析器边界与后续问题
 
 这是手写的教学子集，不是完整 Marko 或 JS 解析器。当前要求单个宿主根；`View`、`Text` 支持可选的双引号常量 class；Button 使用 `title=... onPress() { ... }` 的顺序。支持 ASCII 标识符、整数、布尔值、无转义的双引号字符串、数组、展开、`.length`、两个整数参数的 `.slice`、部分运算符和赋值。复合属性表达式加括号。`++` 用于数值计数器。遇到不支持的语法先补测试，不要把原文直接拼回 JS。
 
-下一个值得验证的问题：`count` 改变时，行号和 `Pick` 标题并没有变，为什么 `update2` 仍会调用它们的 writer？当前静态切片精确到根 writer，捕获外部状态的区域内部仍会遍历行并重新计算表达式，最后由 `writeText` 比较字符串。可以先给 writer 加实验计数，再让行更新区分「item 变了」与「仅 count 变了」。只看宿主 trace 看不见这部分 JS 工作。
+后续值得推进的方向：
+1. **Keyed `<for>` 列表与组件身份迁移**：当前列表按位置复用，实验 10/13 的行级组件状态都绑定在下标位置；支持 `by=` 后可让组件状态随数据身份迁移。
+2. **完备动态组件能力**：支持多 props、回调事件传参、动态组件内局部 `const` 以及 `<else>` 分支。

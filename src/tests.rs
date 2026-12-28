@@ -350,8 +350,8 @@ fn static_instances_rename_declarations_reads_and_writes_without_capture() {
     assert_eq!(p.bindings[4].derived_from, Some([root(3)].into()));
     let block = &p.blocks[0];
     assert_eq!(block.writers[0].reads, [root(2)].into());
-    assert_eq!(block.writers[2].reads, [root(4)].into());
-    assert_eq!(block.writers[4].reads, [root(0)].into());
+    assert_eq!(block.writers[1].reads, [root(4)].into());
+    assert_eq!(block.writers[2].reads, [root(0)].into());
     let actions: Vec<_> = block
         .mount
         .iter()
@@ -557,12 +557,12 @@ fn semantic_probes_match_generated_entries() {
         (
             include_str!("../experiments/07-semantic-ir/Timing.syntax.json"),
             include_str!("../experiments/07-semantic-ir/Timing.js"),
-            15,
+            10,
         ),
         (
             include_str!("../experiments/07-semantic-ir/Chain.syntax.json"),
             include_str!("../experiments/07-semantic-ir/Chain.js"),
-            9,
+            4,
         ),
     ] {
         let p = lower(crate::official::decode(json).unwrap()).unwrap();
@@ -829,7 +829,7 @@ fn v11_input_props_are_per_row_slots_refreshed_on_update() {
     assert_eq!(p.bindings[1].derived_from, Some([root(0)].into()));
     let row_block = 1;
     assert_eq!(p.blocks[row_block].inputs.len(), 1);
-    let (slot, value) = &p.blocks[row_block].inputs[0];
+    let (slot, value, _) = &p.blocks[row_block].inputs[0];
     assert_eq!(
         *value,
         Expr::Read(Slot {
@@ -895,6 +895,187 @@ fn v11_rejects_misplaced_inputs_locals_and_double_props() {
         err.contains("input props require a dynamic call site"),
         "{err}"
     );
+}
+
+#[test]
+fn v13_direct_region_slices_captures_and_item() {
+    let p = program(include_str!("../ControlFlow.marko"));
+    assert_eq!(p.blocks[0].dirty_inits.len(), 1);
+    let ds = p.blocks[0].dirty_inits[0];
+    let js = p.emit();
+    // Root setters set distinct bits in the region's dirty slot.
+    assert!(js.contains(&format!("  scope[{ds}] |= 1;\n  queue(scope, write0_1);")));
+    assert!(js.contains(&format!("  scope[{ds}] |= 2;\n  queue(scope, write0_1);")));
+    assert!(!js.contains(&format!("  scope[{ds}] |= 4;")));
+    // update1 guards Rows text on items (bit 4) and forwards count (bit 2) to block 2.
+    assert!(js.contains("function update1(scope, dirty) {\n  if (dirty & 4) write1_0(scope);\n  write1_1(scope, dirty);\n}"));
+    assert!(js.contains(
+        "reconcile(scope, 6, scope[0][1], create2, update2, drop2, ((dirty & 2) ? 1 : 0));"
+    ));
+    // update2 guards item-dependent texts on bit 1, and Selected if on item | count (1 | 2 = 3),
+    // which equals possible_bits(2) so it runs whenever update2 is entered.
+    assert!(js.contains("function update2(scope, dirty) {\n  if (dirty & 1) {\n    write2_0(scope);\n    write2_1(scope);\n  }\n  write2_2(scope);\n}"));
+    // Block 3 has no updates -> null passed to reconcile, no update3 function.
+    assert!(js.contains("create3, null, drop3);"));
+    assert!(!js.contains("function update3"));
+}
+
+#[test]
+fn v13_ordered_region_propagates_derived_and_outer_bits() {
+    let p = lower(
+        crate::official::decode(include_str!(
+            "../experiments/09-control-flow/Mixed.syntax.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    // Ordered mode uses changed flags directly without allocating dirty_inits on root.
+    assert!(p.blocks[0].dirty_inits.is_empty());
+    let js = p.emit_with_runtime("../../nsh-marko-rt.js");
+    // update0 passes bitmask of changed captures into write0_3.
+    assert!(js.contains("write0_3(scope, (changed0 ? 1 : 0) | (changed2 ? 2 : 0) | (changed3 ? 4 : 0) | (changed4 ? 8 : 0));"));
+    // update2 guards write2_0 on item (1) | prefix (2) = 3, and write2_1 on item (1) | selected (4) | size (8) = 13.
+    assert!(js.contains("if (dirty & 3) write2_0(scope);"));
+    assert!(js.contains("if (dirty & 13) write2_1(scope, dirty);"));
+    // update3 guards write3_0 on item (2) | size (4) = 6 (all bits of if-block 3 -> unguarded).
+    assert!(js.contains("function update3(scope) {\n  write3_0(scope);\n}"));
+}
+
+#[test]
+fn v13_for_body_reading_only_outer_still_guards_against_item_change() {
+    let p = program(
+        "<let/count=0><let/items=[1]><View><for|item| of=items><Text>${count}</Text></for></View>",
+    );
+    let js = p.emit();
+    // Changing `items` alone triggers update1 with dirty=1 (item bit), which must NOT run write1_0 (bit 2 = count).
+    assert!(js.contains("function update1(scope, dirty) {\n  if (dirty & 2) write1_0(scope);\n}"));
+}
+
+#[test]
+fn v13_dynamic_component_excludes_local_state_from_update_and_gates_input() {
+    // Rows.marko: local `selected` writer must not run in update1.
+    let rows = lower(
+        crate::official::decode(include_str!(
+            "../experiments/10-dynamic-components/Rows.syntax.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let rows_js = rows.emit();
+    assert!(rows_js.contains("function update1(scope) {\n  write1_0(scope);\n}"));
+    assert!(!rows_js.contains("update1(scope) {\n  write1_0(scope);\n  write1_1(scope);"));
+
+    // Lifecycle.marko: branch has no outer captures and only local state -> update1 omitted, null passed.
+    let lifecycle = lower(
+        crate::official::decode(include_str!(
+            "../experiments/10-dynamic-components/Lifecycle.syntax.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let lifecycle_js = lifecycle.emit();
+    assert!(!lifecycle_js.contains("function update1"));
+    assert!(lifecycle_js.contains("create1, null, drop1);"));
+
+    // Component with item=x AND an outer capture: __input and component text only refresh when item (bit 1) changes.
+    use serde_json::json;
+    let doc = json!({
+        "version": 4,
+        "declarations": [
+            {"kind": "let", "name": "items", "init": {"array": [{"object": [{"key": "name", "value": {"string": "A"}}]}]}},
+            {"kind": "let", "name": "tax", "init": {"number": 10}}
+        ],
+        "root": {"view": [
+            {"for": {"params": ["x"], "source": {"read": "items"}, "body": [
+                {"view": [
+                    {"instance": {"tag": "c-i", "item": {"read": "x"}}},
+                    {"text": [{"value": {"read": "tax"}}]}
+                ]}
+            ]}}
+        ]},
+        "modules": {"c-i": {"declarations": [], "root": {"text": [{"value": {"member": [{"input": ["item"]}, "name"]}}]}}}
+    });
+    let p = lower(crate::official::decode(&doc.to_string()).unwrap()).unwrap();
+    let js = p.emit();
+    assert!(js.contains("if (dirty & 1) {\n    scope[4] = scope[1];\n    write1_0(scope);\n  }"));
+    assert!(js.contains("if (dirty & 2) write1_1(scope);"));
+}
+
+#[test]
+fn v13_nested_region_capturing_component_local_state() {
+    use serde_json::json;
+    let doc = json!({
+        "version": 4,
+        "declarations": [{"kind": "let", "name": "items", "init": {"array": [{"number": 1}]}}],
+        "root": {"view": [
+            {"for": {"params": ["x"], "source": {"read": "items"}, "body": [
+                {"instance": {"tag": "c-toggle", "title": "Row"}}
+            ]}}
+        ]},
+        "modules": {"c-toggle": {
+            "declarations": [{"kind": "let", "name": "open", "init": {"bool": false}}],
+            "root": {"view": [
+                {"button": {"title": [{"literal": "Toggle"}], "actions": [{"target": "open", "value": {"not": {"read": "open"}}}]}},
+                {"if": {"test": {"read": "open"}, "body": [{"text": [{"value": {"read": "open"}}]}]}}
+            ]}
+        }}
+    });
+    let p = lower(crate::official::decode(&doc.to_string()).unwrap()).unwrap();
+    // Row block 1 captures nothing from root; block 2 captures only block 1's local `open`.
+    assert!(p.blocks[1].captures.is_empty());
+    assert_eq!(p.blocks[1].dirty_inits.len(), 1);
+    let ds = p.blocks[1].dirty_inits[0];
+    let js = p.emit();
+    // Local setter sets bit 1 on block 1's dirty slot; write1_0 passes local to reconcile.
+    assert!(js.contains(&format!("  scope[{ds}] |= 1;\n  queue(scope, write1_0);")));
+    assert!(js.contains(&format!("  const local = scope[{ds}];\n  scope[{ds}] = 0;")));
+    assert!(
+        js.contains("reconcile(scope, 5, scope[3] ? [true] : [], create2, update2, drop2, local);")
+    );
+    // Row update1 is omitted because row has no parent-driven updates.
+    assert!(!js.contains("function update1"));
+    assert!(js.contains("create1, null, drop1);"));
+}
+
+#[test]
+fn v13_capture_overflow_falls_back_soundly() {
+    use serde_json::json;
+    let decls: Vec<_> = (0..32)
+        .map(|i| json!({"kind": "let", "name": format!("v{i}"), "init": {"number": i}}))
+        .collect();
+    let parts: Vec<_> = (1..32)
+        .map(|i| json!({"value": {"read": format!("v{i}")}}))
+        .collect();
+    let doc = json!({
+        "version": 4,
+        "declarations": decls,
+        "root": {"view": [
+            {"if": {"test": {"read": "v0"}, "body": [{"text": parts}]}}
+        ]}
+    });
+    let p = lower(crate::official::decode(&doc.to_string()).unwrap()).unwrap();
+    assert!(!p.block_fine(1));
+    assert!(p.blocks[0].dirty_inits.is_empty());
+    let js = p.emit();
+    // Falls back to coarse unguarded update1(scope) and passes 1.
+    assert!(js.contains("function update1(scope) {\n  write1_0(scope);\n}"));
+    assert!(js.contains("create1, update1, drop1, 1);"));
+}
+
+#[test]
+fn v13_static_text_and_non_escaping_locals() {
+    let p = program(
+        "<let/a=0><View><Text>Static</Text><Text>${a}</Text><Button title=\"Go\" onPress() { a++ } /></View>",
+    );
+    let js = p.emit();
+    assert!(js.contains("import { element, prop, insert, text } from 'nsh:rt';"));
+    assert!(js.contains("import { queue, writeText } from './nsh-marko-rt.js';"));
+    assert!(js.contains("const v0 = element('view');"));
+    assert!(js.contains("insert(v1, text(\"Static\"));"));
+    assert!(js.contains("insert(v3, text(\"Go\"));"));
+    // Static text + non-escaping view/button consume 0 extra slots beyond a (1) and dynamic text (3).
+    assert_eq!(p.blocks[0].slots, 4);
+    assert!(!js.contains("\"\" + \""));
 }
 
 #[test]

@@ -1,0 +1,39 @@
+<let/items=[
+  { name: "键盘", price: 399 },
+  { name: "鼠标", price: 129 }
+]/>
+<let/tax=10/>
+<let/selected=0/>
+<let/show=true/>
+
+<View class="flex-1 justify-center gap-4 bg-background p-6">
+  <View class="items-center gap-1">
+    <Text class="text-center text-2xl font-bold">实验 13 · 区域内细粒度更新</Text>
+    <Text class="text-sm text-muted-foreground">位掩码切片与编译税消减</Text>
+  </View>
+
+  <View class="flex-row gap-2">
+    <Button class="flex-1 rounded-lg bg-primary px-3 py-2" onPress(){ tax++ }>Tax+1</Button>
+    <Button class="flex-1 rounded-lg bg-primary px-3 py-2" onPress(){ selected = 1 }>Select 1</Button>
+    <Button class="flex-1 rounded-lg bg-primary px-3 py-2" onPress(){
+      items = [...items, { name: "线材", price: 49 }]
+    }>Add</Button>
+    <Button class="flex-1 rounded-lg bg-primary px-3 py-2" onPress(){
+      items = [{ name: "客制化键盘", price: 599 }, ...items.slice(1, items.length)]
+    }>Edit 0</Button>
+    <Button class="flex-1 rounded-lg bg-primary px-3 py-2" onPress(){ show = !show }>Toggle</Button>
+  </View>
+
+  <if=show>
+    <Text class="self-center text-sm text-muted-foreground">共 ${items.length} 项</Text>
+    <for|item, i| of=items>
+      <View class="flex-row items-center gap-2 rounded-xl bg-card p-3">
+        <item-badge item=item/>
+        <Text class="font-bold">含税 ¥${item.price + tax}</Text>
+        <if=(selected === i)>
+          <Text class="font-bold text-primary">已选中</Text>
+        </if>
+      </View>
+    </for>
+  </if>
+</View>

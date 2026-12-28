@@ -92,6 +92,12 @@ v4 新增：对象字面量与对象展开、`a.b` / `a[i]`、表达式边界的
 
 `D=experiments/12-comparison`。`SignalCart.tsx`（官方 TSX + signal/computed/If/Each）只在本对照目录使用，是用户明确批准的基准例外：实验室自身运行时与生成物仍禁用 `signal` 等。`CartHand.js` 是手写静态上限组。`nsh test "$D/workload.test.tsx" --release` 先断言三组（含 `../11-shopping-cart/Cart.js`）8 步交互逐步文本一致，再输出每步 ops/commits/mountItems/layouts/textMeasures；数字与结论边界见 `analysis.md`。workCounts 不是耗时，不能据此宣称更快。
 
+## 实验 13：区域内细粒度更新与降低编译税
+
+`D=experiments/13-region-slicing`，依赖与 09 相同。`node "$D/build.mjs" --check` 校验 `Slice`；`node "$D/observe.mjs"` 在 Node 内存中对 `RustControlFlow.js`、`Mixed.js`、`Rows.js` 与 `Slice.js` 统计 JS 侧 `writeText` 与行 `update` 调用次数；`nsh test "$D/Native.test.tsx" --release` 验证 `Tax+1`、`Select 1`、`Add`、`Edit 0`（保留行内局部 `likes`）与 `Toggle`（重开重置）。
+
+`reconcile` 第 7 参改为整数位掩码 `dirty = 0`（bit 0 为行 `item`，bit `1..=30` 为子块 `captures`），只读 `index` 或局部 `let` 的项从父级 `update` 剔除，空 `update` 传 `null`；无动态读取的文本改为 `Op::StaticText` 直接 `text(...)`，不逃逸宿主改为局部 `const v{t}`。超过 30 个捕获时安全回退为粗粒度刷新。
+
 ## 编译与更新路径
 
 - `Counter.marko` → `App.js` → `App.tsx` 的副作用导入；`ControlFlow.marko` → `ControlFlow.js` 由测试单独 `open`，不要同时挂载两个示例。生成物不手改。保留 Counter 的单一文本更新场景，避免结构增删影响基线。

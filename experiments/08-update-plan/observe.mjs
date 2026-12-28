@@ -35,7 +35,7 @@ function open(name) {
     },
   });
   assert.deepEqual([trace.request, trace.enqueue, trace.run], [0, 0, 0]);
-  assert.deepEqual(trace.writes, trace.changes);
+  assert.ok(trace.writes.length > 0 && trace.writes.every(w => trace.changes.includes(w)));
   return async (label, requests, writes, changes = writes) => {
     reset();
     buttons.get(label)();
