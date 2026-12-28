@@ -108,7 +108,11 @@ v5 在保持 v1–v4 逐字节兼容的前提下新增：`<else-if>`/`<else>`（
 
 `D=experiments/15-keyed-list`，依赖与 09 相同。`node "$D/build.mjs" --check` 校验 `KeyedCart`；`node --test "$D/frontend.test.mjs"` 验证 `by="id"` / `by=(x => key)` 规范化；`node "$D/observe.mjs"` 统计 JS 侧 `move`/`update`/`writeText` 次数并检验重复 key 报错；`nsh test "$D/Native.test.tsx" "$D/workload.test.tsx" --release` 验证身份迁移及与 `SignalKeyed.tsx` 的行为等价性与 workCounts。
 
-v5 keyed `<for>` 在父块分配 4 槽，使用 `reconcileKeyed`（倒序锚点最小移动 + `move{id}`/`first{id}`），行内位掩码为 bit 0 (`item`)、bit 1 (`index`)、bit `2..=30` (`captures`)。未设 `by=` 的 `<for>` 仍保持 3 槽与零 Map 开销。
+v5 keyed `<for>` 在父块分配 4 槽，使用 `reconcileKeyed`（$O(N \log N)$ LIS 最小移动 + `move{id}`/`first{id}`），行内位掩码为 bit 0 (`item`)、bit 1 (`index`)、bit `2..=30` (`captures`)。未设 `by=` 的 `<for>` 仍保持 3 槽与零 Map 开销。
+
+## 实验 16：200 行规模基准
+
+`D=experiments/16-scale-benchmark`，依赖与 09 相同。`node "$D/build.mjs" --check` 校验 `Scale200`；`node --test "$D/frontend.test.mjs"` 验证 v5 新增的 `range`、`map`、`filter` 与三元 `?:`；`nsh test "$D/workload.test.tsx" --release` 断言 200 行 `Signal200.tsx` 与 `Scale200.js` 10 步文本一致并输出 `workCounts`；`node "$D/bench.mjs"` 跑 5 次 `--release --trace` 输出中位数/极值微秒耗时与 GC。
 
 ## 编译与更新路径
 

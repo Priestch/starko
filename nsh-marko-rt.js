@@ -87,6 +87,34 @@ export function reconcile(scope, slot, values, create, update, drop, dirty = 0) 
   }
 }
 
+function lisIndices(rows) {
+  const n = rows.length;
+  const tails = [];
+  const prev = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    const row = rows[i];
+    if (!row) continue;
+    const pos = row[2];
+    let lo = 0;
+    let hi = tails.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (rows[tails[mid]][2] < pos) lo = mid + 1;
+      else hi = mid;
+    }
+    prev[i] = lo > 0 ? tails[lo - 1] : -1;
+    tails[lo] = i;
+  }
+  let k = tails.length;
+  const res = new Int32Array(k);
+  let cur = k ? tails[k - 1] : -1;
+  while (k-- > 0) {
+    res[k] = cur;
+    cur = prev[cur];
+  }
+  return res;
+}
+
 // Slots: parent, marker, rows (DOM order), map (key -> row).
 export function reconcileKeyed(scope, slot, values, keyFn, create, update, drop, move, first, dirty = 0) {
   if (!Array.isArray(values)) throw new TypeError("<for> expects an array");
@@ -95,6 +123,12 @@ export function reconcileKeyed(scope, slot, values, keyFn, create, update, drop,
   const oldRows = scope[slot + 2];
   const oldMap = scope[slot + 3] || (scope[slot + 3] = new Map());
   const len = values.length;
+  if (!len) {
+    for (let i = 0; i < oldRows.length; i++) drop(oldRows[i]);
+    scope[slot + 2] = [];
+    scope[slot + 3] = new Map();
+    return;
+  }
   const newKeys = new Array(len);
   const nextMap = new Map();
   for (let i = 0; i < len; i++) {
@@ -115,26 +149,39 @@ export function reconcileKeyed(scope, slot, values, keyFn, create, update, drop,
     scope[slot + 3] = nextMap;
     return;
   }
-  const live = [];
-  for (const [k, row] of oldMap) {
-    if (nextMap.has(k)) live.push(row);
-    else drop(row);
+  let survived = 0;
+  let moved = false;
+  let maxPos = -1;
+  for (let i = 0; i < len; i++) {
+    const row = oldMap.get(newKeys[i]);
+    if (row) {
+      nextRows[i] = row;
+      survived++;
+      const pos = row[2];
+      if (pos < maxPos) moved = true;
+      else maxPos = pos;
+    }
   }
-  const placed = new Set();
+  if (survived < oldRows.length) {
+    for (const [k, row] of oldMap) {
+      if (!nextMap.has(k)) drop(row);
+    }
+  }
+  const lis = moved ? lisIndices(nextRows) : null;
+  let lisTail = lis ? lis.length - 1 : -1;
   let anchor = marker;
-  let tail = live.length - 1;
   for (let i = len - 1; i >= 0; i--) {
     const k = newKeys[i];
     const item = values[i];
-    let row = oldMap.get(k);
+    let row = nextRows[i];
     if (!row) {
       row = [scope, item, i];
       create(row, parent, anchor);
     } else {
-      while (tail >= 0 && placed.has(live[tail])) tail--;
-      if (tail >= 0 && live[tail] === row) tail--;
-      else move(row, parent, anchor);
-      placed.add(row);
+      if (lis) {
+        if (lisTail >= 0 && lis[lisTail] === i) lisTail--;
+        else move(row, parent, anchor);
+      }
       const itemChanged = !Object.is(row[1], item);
       const indexChanged = row[2] !== i;
       if (itemChanged) row[1] = item;

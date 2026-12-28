@@ -73,7 +73,11 @@ enum Expression {
     Index(Box<Self>, Box<Self>),
     Object(Vec<Field>),
     Sum(Box<Self>, String, Box<Self>),
-    Local(String),      // a Sum parameter read
+    Cond(Box<Self>, Box<Self>, Box<Self>),
+    Range(Box<Self>),
+    Map(Box<Self>, String, Box<Self>),
+    Filter(Box<Self>, String, Box<Self>),
+    Local(String),      // a Sum/Map/Filter/KeyBy parameter read
     Input(Vec<String>), // input.a.b, resolved at the call site
 }
 

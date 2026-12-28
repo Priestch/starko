@@ -63,6 +63,9 @@ function expr(node, version) {
   switch (node.type) {
     case 'BooleanLiteral': return { bool: node.value };
     case 'StringLiteral': return { string: node.value };
+    case 'ConditionalExpression':
+      if (version === 5) return { cond: [sub(node.test), sub(node.consequent), sub(node.alternate)] };
+      break;
     case 'UnaryExpression':
       if (node.operator === '!') return { not: sub(node.argument) };
       if (node.operator === '-') return { sub: [{ number: 0 }, sub(node.argument)] };
@@ -105,6 +108,21 @@ function expr(node, version) {
         }
         const param = identifier(fn.params[0]);
         return { sum: [sub(array), param, localize(sub(fn.body), param)] };
+      }
+      if (version === 5 && node.callee.type === 'Identifier' && node.callee.name === 'range' &&
+          !node.typeParameters && !node.typeArguments && node.arguments.length === 1) {
+        return { range: sub(node.arguments[0]) };
+      }
+      if (version === 5 && node.callee.type === 'Identifier' &&
+          (node.callee.name === 'map' || node.callee.name === 'filter') &&
+          !node.typeParameters && !node.typeArguments && node.arguments.length === 2) {
+        const [array, fn] = node.arguments;
+        if (fn.type !== 'ArrowFunctionExpression' || fn.params.length !== 1 || fn.async ||
+            fn.body.type === 'BlockStatement' || fn.typeParameters || fn.returnType) {
+          fail(fn, 'expected item => expression');
+        }
+        const param = identifier(fn.params[0]);
+        return { [node.callee.name]: [sub(array), param, localize(sub(fn.body), param)] };
       }
       break;
     }

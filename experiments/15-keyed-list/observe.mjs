@@ -20,8 +20,8 @@ runtime = patch(
 );
 runtime = patch(
   runtime,
-  '      else move(row, parent, anchor);',
-  '      else { trace.moves++; move(row, parent, anchor); }',
+  '        else move(row, parent, anchor);',
+  '        else { trace.moves++; move(row, parent, anchor); }',
 );
 runtime = patch(
   runtime,
@@ -130,5 +130,90 @@ assert.throws(() => {
   const rt = runtime.replace(/^import .* from ['"].*['"];$/gm, '').replace(/^export function /gm, 'function ');
   runInNewContext(`${rt}\nreconcileKeyed(scope, 0, [{ id: 'a' }, { id: 'a' }], x => x.id, () => {}, null, () => {}, () => {}, () => {});`, { scope });
 }, /duplicate <for> key: a/);
+
+// 8. Direct reconcileKeyed LIS & DOM-order assertions: SwapEnds(200), mixed insert+delete+reorder, Clear & Rebuild.
+{
+  const trace = { moves: 0, updates: 0, writes: [], creates: 0, drops: 0 };
+  const rt = runtime.replace(/^import .* from ['"].*['"];$/gm, '').replace(/^export function /gm, 'function ');
+  const dom = [];
+  const marker = { id: '__marker__' };
+  dom.push(marker);
+  const scope = [{}, marker, [], null];
+  const insertBefore = (node, before) => {
+    const oldIdx = dom.indexOf(node);
+    if (oldIdx >= 0) dom.splice(oldIdx, 1);
+    const beforeIdx = before ? dom.indexOf(before) : dom.length;
+    assert.ok(beforeIdx >= 0, 'missing anchor in simulated DOM');
+    dom.splice(beforeIdx, 0, node);
+  };
+  const ctx = { trace, scope, dom, marker, insertBefore };
+  runInNewContext(
+    `${rt}
+function run(items) {
+  reconcileKeyed(
+    scope,
+    0,
+    items,
+    x => x,
+    (row, _p, before) => { trace.creates++; row[3] = { id: row[1] }; insertBefore(row[3], before); },
+    () => {},
+    row => { trace.drops++; const idx = dom.indexOf(row[3]); if (idx >= 0) dom.splice(idx, 1); },
+    (row, _p, before) => { insertBefore(row[3], before); },
+    row => row[3],
+  );
+}
+this.run = run;`,
+    ctx,
+  );
+  const resetCounts = () => {
+    trace.moves = 0;
+    trace.updates = 0;
+    trace.creates = 0;
+    trace.drops = 0;
+  };
+  const domOrder = () => dom.filter(n => n !== marker).map(n => n.id);
+
+  // 8a. 200-item SwapEnds: only 2 moves and 2 updates, exact DOM order.
+  const arr200 = Array.from({ length: 200 }, (_, i) => i);
+  ctx.run(arr200);
+  assert.equal(trace.creates, 200);
+  assert.deepEqual(domOrder(), arr200);
+
+  resetCounts();
+  const swapped200 = [199, ...arr200.slice(1, 199), 0];
+  ctx.run(swapped200);
+  assert.equal(trace.moves, 2, 'SwapEnds on 200 rows should perform only 2 moves');
+  assert.equal(trace.updates, 2, 'SwapEnds on 200 rows should update only the 2 swapped rows');
+  assert.equal(trace.creates, 0);
+  assert.equal(trace.drops, 0);
+  assert.deepEqual(domOrder(), swapped200);
+
+  // 8b. Mixed insert + delete + reorder: ['a','b','c','d','e'] -> ['x','e','y','b','c','a']
+  // LIS is ['b','c']; only 'e' and 'a' move (2 moves), 'd' drops (1), 'x','y' create (2).
+  ctx.run([]);
+  resetCounts();
+  ctx.run(['a', 'b', 'c', 'd', 'e']);
+  assert.deepEqual(domOrder(), ['a', 'b', 'c', 'd', 'e']);
+
+  resetCounts();
+  ctx.run(['x', 'e', 'y', 'b', 'c', 'a']);
+  assert.equal(trace.moves, 2);
+  assert.equal(trace.drops, 1);
+  assert.equal(trace.creates, 2);
+  assert.deepEqual(domOrder(), ['x', 'e', 'y', 'b', 'c', 'a']);
+
+  // 8c. Clear & Rebuild: all rows dropped on clear, recreated cleanly on rebuild with 0 moves.
+  resetCounts();
+  ctx.run([]);
+  assert.equal(trace.drops, 6);
+  assert.equal(trace.moves, 0);
+  assert.deepEqual(domOrder(), []);
+
+  resetCounts();
+  ctx.run(['a', 'b', 'c']);
+  assert.equal(trace.creates, 3);
+  assert.equal(trace.moves, 0);
+  assert.deepEqual(domOrder(), ['a', 'b', 'c']);
+}
 
 console.log('15 KeyedCart.js:', JSON.stringify({ '+ row1': tInc, '✕ row0': tRem, Prepend: tPrepend, Swap: tSwap, Reverse: tRev, 'Tax+1': tTax }));

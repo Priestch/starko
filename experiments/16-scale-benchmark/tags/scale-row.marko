@@ -1,0 +1,14 @@
+<let/edits=0/>
+<const/subtotal=input.item.price * input.item.qty/>
+<const/net=subtotal + input.tax/>
+
+<View class="flex-row items-center gap-2 rounded-xl bg-card p-3">
+  <Text class="w-10 font-bold">#${input.pos + 1}</Text>
+  <View class="flex-1">
+    <Text class="font-bold">${input.item.name}</Text>
+    <Text class="text-sm text-muted-foreground">改 ${edits}</Text>
+  </View>
+  <Text class="font-bold">${input.currency}${net}</Text>
+  <Button class="rounded-lg bg-primary px-3 py-2" onPress(){ edits++; input.onInc() }>+</Button>
+  <Button class="rounded-lg bg-primary px-3 py-2" onPress=input.onRemove>✕</Button>
+</View>

@@ -1431,6 +1431,85 @@ fn v15_keyed_for_rejects_v4_and_invalid_key_local() {
 }
 
 #[test]
+fn v16_range_map_filter_and_ternary_track_outer_reads_and_nested_locals() {
+    use serde_json::json;
+    let doc = json!({
+        "version": 5,
+        "declarations": [
+            {"kind": "let", "name": "n", "init": {"number": 5}},
+            {"kind": "let", "name": "offset", "init": {"number": 10}},
+            {"kind": "let", "name": "onlyHigh", "init": {"bool": false}},
+            {"kind": "let", "name": "limit", "init": {"number": 12}},
+            {"kind": "let", "name": "items", "init": {"map": [
+                {"range": {"read": "n"}},
+                "id",
+                {"object": [
+                    {"key": "id", "value": {"local": "id"}},
+                    {"key": "v", "value": {"add": [{"local": "id"}, {"read": "offset"}]}}
+                ]}
+            ]}},
+            {"kind": "const", "name": "visible", "init": {"cond": [
+                {"read": "onlyHigh"},
+                {"filter": [{"read": "items"}, "x", {"ge": [{"member": [{"local": "x"}, "v"]}, {"read": "limit"}]}]},
+                {"read": "items"}
+            ]}},
+            {"kind": "const", "name": "nestedSum", "init": {"sum": [
+                {"map": [{"read": "visible"}, "r", {"mul": [{"member": [{"local": "r"}, "v"]}, {"number": 2}]}]},
+                "y",
+                {"local": "y"}
+            ]}}
+        ],
+        "root": {"text": [{"value": {"read": "nestedSum"}}]}
+    });
+    let p = lower(crate::official::decode(&doc.to_string()).unwrap()).unwrap();
+    // `visible` reads items (4), onlyHigh (2), limit (3). `offset` (1) is snapshot-only in `items` init.
+    assert_eq!(
+        p.bindings[5].derived_from,
+        Some([root(2), root(3), root(4)].into())
+    );
+    let js = p.emit();
+    assert!(js.contains("Array.from({ length: scope[0] }, (_, __i) => __i)"));
+    assert!(js.contains(".map((id) => ({id: id, v: (id + scope[1])}))"));
+    assert!(
+        js.contains(
+            "((scope[2]) ? ((scope[4]).filter((x) => (((x).v >= scope[3])))) : (scope[4]))"
+        )
+    );
+    assert!(
+        js.contains("((scope[5]).map((r) => (((r).v * 2)))).reduce((__acc, y) => __acc + (y), 0)")
+    );
+}
+
+#[test]
+fn v16_rejects_v5_collection_exprs_in_v4_and_unbound_locals() {
+    use serde_json::json;
+    let compile =
+        |doc: serde_json::Value| crate::official::decode(&doc.to_string()).and_then(lower);
+    for expr in [
+        json!({"range": {"number": 3}}),
+        json!({"cond": [{"bool": true}, {"number": 1}, {"number": 2}]}),
+        json!({"map": [{"array": []}, "x", {"local": "x"}]}),
+        json!({"filter": [{"array": []}, "x", {"bool": true}]}),
+    ] {
+        let err = compile(json!({
+            "version": 4,
+            "declarations": [],
+            "root": {"text": [{"value": expr}]}
+        }))
+        .unwrap_err();
+        assert!(err.contains("requires syntax version 5"), "{err}");
+    }
+
+    let err_local = compile(json!({
+        "version": 5,
+        "declarations": [],
+        "root": {"text": [{"value": {"map": [{"array": []}, "x", {"local": "y"}]}}]}
+    }))
+    .unwrap_err();
+    assert!(err_local.contains("not bound here"), "{err_local}");
+}
+
+#[test]
 fn generated_entries_match_sources() {
     for (src, js) in [
         (

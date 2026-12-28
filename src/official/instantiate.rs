@@ -41,20 +41,20 @@ impl Lexical {
     }
 
     fn expr(&self, n: &Expression) -> Result<Expr> {
-        self.expr_scoped(n, None)
+        self.expr_scoped(n, &[])
     }
 
-    fn expr_scoped(&self, n: &Expression, local_param: Option<&str>) -> Result<Expr> {
+    fn expr_scoped(&self, n: &Expression, locals: &[&str]) -> Result<Expr> {
         use Expression::*;
-        let sub = |n| self.expr_scoped(n, local_param).map(Box::new);
-        let plain = |n| self.expr_scoped(n, local_param);
+        let sub = |n| self.expr_scoped(n, locals).map(Box::new);
+        let plain = |n| self.expr_scoped(n, locals);
         Ok(match n {
             Read(name) => Expr::Read(self.resolve(name)?),
             Number(n) => Expr::Number(*n),
             Add(l, r) => Expr::Binary("+", sub(l)?, sub(r)?),
             Sub(l, r) => Expr::Binary("-", sub(l)?, sub(r)?),
             Mul(l, r) => Expr::Binary("*", sub(l)?, sub(r)?),
-            Local(name) if local_param == Some(name.as_str()) => Expr::Local(name.clone()),
+            Local(name) if locals.contains(&name.as_str()) => Expr::Local(name.clone()),
             Local(name) => return Err(format!("`{name}` is not bound here")),
             Input(chain) => {
                 if self.version < 5 {
@@ -107,7 +107,7 @@ impl Lexical {
                     .iter()
                     .map(|item| match item {
                         Spread(x) => Ok(Expr::Spread(sub(x)?)),
-                        other => self.expr_scoped(other, local_param),
+                        other => self.expr_scoped(other, locals),
                     })
                     .collect::<Result<_>>()?,
             ),
@@ -126,11 +126,27 @@ impl Lexical {
                     })
                     .collect::<Result<_>>()?,
             ),
-            Sum(a, p, b) => Expr::Sum(
-                sub(a)?,
-                p.clone(),
-                Box::new(self.expr_scoped(b, Some(p.as_str()))?),
-            ),
+            Sum(a, p, b) => {
+                validate_name(p)?;
+                let mut inner = locals.to_vec();
+                inner.push(p.as_str());
+                Expr::Sum(sub(a)?, p.clone(), Box::new(self.expr_scoped(b, &inner)?))
+            }
+            _ if self.version < 5 => return Err("expression requires syntax version 5".into()),
+            Cond(c, t, f) => Expr::Cond(sub(c)?, sub(t)?, sub(f)?),
+            Range(n) => Expr::Range(sub(n)?),
+            Map(a, p, b) => {
+                validate_name(p)?;
+                let mut inner = locals.to_vec();
+                inner.push(p.as_str());
+                Expr::Map(sub(a)?, p.clone(), Box::new(self.expr_scoped(b, &inner)?))
+            }
+            Filter(a, p, b) => {
+                validate_name(p)?;
+                let mut inner = locals.to_vec();
+                inner.push(p.as_str());
+                Expr::Filter(sub(a)?, p.clone(), Box::new(self.expr_scoped(b, &inner)?))
+            }
         })
     }
 
@@ -607,10 +623,7 @@ impl Expansion {
                     }
                     Some(KeyBy::Fn(param, key_expr)) => {
                         validate_name(param)?;
-                        Some((
-                            param.clone(),
-                            env.expr_scoped(key_expr, Some(param.as_str()))?,
-                        ))
+                        Some((param.clone(), env.expr_scoped(key_expr, &[param.as_str()])?))
                     }
                 };
                 let mut child = Lexical {

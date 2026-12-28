@@ -326,7 +326,15 @@ local0_selected = scope[2] -> write0_6 ← 根部固定实例 Fixed（v3 静态�
 `experiments/15-keyed-list/` 补齐了 `<for|item, i| of=items by="id">` 与 `by=(item => key)`：
 
 - **4 槽区域与动态 `index` 位掩码**：keyed `<for>` 在父块分配 4 槽（增加 `Map<key, row>`），行内位掩码为 bit 0 (`item`)、bit 1 (`index`)、bit `2..=30` (`captures`)。删行或前置插入时，`item` 未变的存活行只触发读 `index` 的 writer（`dirty & 2`），不重跑 `name` 或价格计算。
-- **倒序最小移动与 `move{id}` / `first{id}`**：`reconcileKeyed` 先校验无重复 key、清理失效行，再从尾到头比对运行指针与 `anchor`，仅对真正错位的行调用生成的 `move{id}`（内部复用 NSH 单条 `insert(parent, node, before)` 搬移）。`Native.test.tsx` 与 `workload.test.tsx` 验证了组件局部 `edits` 随 `id` 迁移，且 `Swap`（5 mountItems / 1 layout）与 `Reverse`（6 mountItems / 1 layout）的宿主提交项与 NSH `Each key={r => r.id}` 完全一致。
+- **LIS 最小移动与 `move{id}` / `first{id}`**：`reconcileKeyed` 先校验无重复 key、清理失效行，再通过 $O(N \log N)$ 最长递增子序列（`lisIndices`）与倒序锚点推进，仅对非 LIS 的错位行调用生成的 `move{id}`（内部复用 NSH 单条 `insert(parent, node, before)` 搬移）。`Native.test.tsx` 与 `workload.test.tsx` 验证了组件局部 `edits` 随 `id` 迁移，且 `Swap`（5 mountItems / 1 layout）与 `Reverse`（6 mountItems / 1 layout）的宿主提交项与 NSH `Each key={r => r.id}` 完全一致；`observe.mjs` 额外验证了 200 行 `SwapEnds` 仅触发 2 次 `move` 与混合增删重排的最小移动。
+
+## 17. 实验 16：200 行规模基准与真实耗时/GC 对比
+
+`experiments/16-scale-benchmark/` 为 v5 补齐了纯表达式原语 `range(n)`、`map(arr, x => e)`、`filter(arr, x => e)` 与三元 `c ? a : b`，并在 200 行带局部状态（`edits`）的 keyed 列表上对 `Signal200.tsx` 与 `Scale200.js` 做了行为等价断言、确定性 `workCounts` 以及 5 次 `--release --trace` 真实微秒耗时与 GC 测量（`node experiments/16-scale-benchmark/bench.mjs`）：
+
+- **首帧与 GC**：Starko 首帧总耗时 `14168 µs` vs Signal `22499 µs`（**1.59×**），`gc` `575 µs` vs `2279 µs`（**3.96×**）。
+- **常规交互与大批量变更**：尽管文本替换仍有 6× ops 边界，Starko 在 `+ row0`（75 vs 145 µs）、`EditMid`（42 vs 85 µs）、全表 200 行 `Tax+1`（805 vs 1062 µs）、`Filter on/off`（1805/5289 vs 3605/9780 µs）、`Clear`（1713 vs 5485 µs）与 `Rebuild`（7077 vs 14555 µs）上均明显更快——扁平 `scope` 与编译期静态调度省去了 200 行响应式图的构建与销毁开销。
+- **LIS 消除 `SwapEnds` 退化**：在 `reconcileKeyed` 从单尾部跳过指针升级为 $O(N \log N)$ LIS 最小移动后，`SwapEnds`（首尾互换）从 `229 mountItems / 516 µs`（慢于 Signal `435 µs`）降至 **`32 mountItems / 166 µs`**（Signal `32 mountItems / 309 µs`，Starko 反超 **1.86×**）。
 
 ## 手写解析器边界与后续问题
 
@@ -334,4 +342,4 @@ local0_selected = scope[2] -> write0_6 ← 根部固定实例 Fixed（v3 静态�
 
 后续值得推进的方向：
 1. **工程化收口（统一 Starko CLI）**：将 `official.mjs` + Rust 后端收口为统一 CLI，支持直接编译 `.marko` 到文件、`--check` 与目录构建。
-2. **NSH 引擎原语边界**：在不改引擎的前提下，实验 12 与实验 15 均已证实单次文本更新的 6x ops 差值来自 `nsh:rt` 0.11 缺少静态 `setText` 导出。
+2. **NSH 引擎原语边界**：在不改引擎的前提下，实验 12 与实验 15/16 均已证实单次文本更新的 6× ops 差值来自 `nsh:rt` 0.11 缺少静态 `setText` 导出。

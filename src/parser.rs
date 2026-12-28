@@ -72,7 +72,11 @@ pub enum Expr<V = String> {
     Index(Box<Self>, Box<Self>),
     Object(Vec<(Option<String>, Self)>), // None key = spread element
     Sum(Box<Self>, String, Box<Self>),   // sum(array, param => body)
-    Local(String),                       // A lambda parameter read; substitution must not touch it.
+    Cond(Box<Self>, Box<Self>, Box<Self>),
+    Range(Box<Self>),
+    Map(Box<Self>, String, Box<Self>),
+    Filter(Box<Self>, String, Box<Self>),
+    Local(String), // A lambda parameter read; substitution must not touch it.
 }
 
 impl<V> Expr<V> {
@@ -107,6 +111,10 @@ impl<V> Expr<V> {
                     .collect::<Result<_>>()?,
             ),
             Sum(a, p, b) => Sum(sub(a)?, p, sub(b)?),
+            Cond(c, t, f) => Cond(sub(c)?, sub(t)?, sub(f)?),
+            Range(n) => Range(sub(n)?),
+            Map(a, p, b) => Map(sub(a)?, p, sub(b)?),
+            Filter(a, p, b) => Filter(sub(a)?, p, sub(b)?),
         })
     }
 }

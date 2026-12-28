@@ -1,0 +1,43 @@
+<let/items=map(range(200), id => ({ id: id, name: "Item " + id, price: 10 + (id % 50), qty: 1 }))/>
+<let/tax=10/>
+<let/onlyHigh=false/>
+<let/nextId=200/>
+<const/visible=(onlyHigh ? filter(items, x => x.price >= 40) : items)/>
+<const/total=sum(visible, x => x.price * x.qty + tax)/>
+
+<View class="flex-1 gap-3 bg-background p-4">
+  <View class="items-center gap-1">
+    <Text class="text-center text-xl font-bold">实验 16 · 200 行规模基准</Text>
+    <Text class="text-sm text-muted-foreground">共 ${visible.length} 项 · 合计 ¥${total}</Text>
+  </View>
+
+  <View class="flex-row flex-wrap gap-2">
+    <Button class="rounded-lg bg-primary px-3 py-2" onPress(){
+      items = [...items.slice(0, 100), { ...items[100], qty: items[100].qty + 1 }, ...items.slice(101, items.length)]
+    }>EditMid</Button>
+    <Button class="rounded-lg bg-primary px-3 py-2" onPress(){ tax++ }>Tax+1</Button>
+    <Button class="rounded-lg bg-primary px-3 py-2" onPress(){
+      items = [items[items.length - 1], ...items.slice(1, items.length - 1), items[0]]
+    }>SwapEnds</Button>
+    <Button class="rounded-lg bg-primary px-3 py-2" onPress(){
+      items = [{ id: nextId, name: "Item " + nextId, price: 55, qty: 1 }, ...items];
+      nextId++
+    }>Prepend</Button>
+    <Button class="rounded-lg bg-primary px-3 py-2" onPress(){ onlyHigh = !onlyHigh }>Filter</Button>
+    <Button class="rounded-lg bg-primary px-3 py-2" onPress(){ items = [] }>Clear</Button>
+    <Button class="rounded-lg bg-primary px-3 py-2" onPress(){
+      items = map(range(200), id => ({ id: id, name: "Item " + id, price: 10 + (id % 50), qty: 1 }))
+    }>Rebuild</Button>
+  </View>
+
+  <for|item, i| of=visible by="id">
+    <scale-row
+      item=item
+      pos=i
+      tax=tax
+      currency="¥"
+      onInc() { items = map(items, x => x.id === item.id ? { ...x, qty: x.qty + 1 } : x) }
+      onRemove() { items = filter(items, x => x.id !== item.id) }
+    />
+  </for>
+</View>

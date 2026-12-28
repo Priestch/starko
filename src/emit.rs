@@ -74,6 +74,14 @@ impl Program {
                 param,
                 sub(body)
             ),
+            Expr::Cond(c, t, f) => format!("(({}) ? ({}) : ({}))", sub(c), sub(t), sub(f)),
+            Expr::Range(n) => format!("Array.from({{ length: {} }}, (_, __i) => __i)", sub(n)),
+            Expr::Map(arr, param, body) => {
+                format!("({}).map(({}) => ({}))", sub(arr), param, sub(body))
+            }
+            Expr::Filter(arr, param, body) => {
+                format!("({}).filter(({}) => ({}))", sub(arr), param, sub(body))
+            }
             Expr::Local(param) => param.clone(),
         }
     }

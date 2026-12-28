@@ -1,0 +1,917 @@
+{
+  "version": 5,
+  "declarations": [
+    {
+      "kind": "let",
+      "name": "items",
+      "init": {
+        "map": [
+          {
+            "range": {
+              "number": 200
+            }
+          },
+          "id",
+          {
+            "object": [
+              {
+                "key": "id",
+                "value": {
+                  "local": "id"
+                }
+              },
+              {
+                "key": "name",
+                "value": {
+                  "add": [
+                    {
+                      "string": "Item "
+                    },
+                    {
+                      "local": "id"
+                    }
+                  ]
+                }
+              },
+              {
+                "key": "price",
+                "value": {
+                  "add": [
+                    {
+                      "number": 10
+                    },
+                    {
+                      "rem": [
+                        {
+                          "local": "id"
+                        },
+                        {
+                          "number": 50
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "key": "qty",
+                "value": {
+                  "number": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "let",
+      "name": "tax",
+      "init": {
+        "number": 10
+      }
+    },
+    {
+      "kind": "let",
+      "name": "onlyHigh",
+      "init": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "let",
+      "name": "nextId",
+      "init": {
+        "number": 200
+      }
+    },
+    {
+      "kind": "const",
+      "name": "visible",
+      "init": {
+        "cond": [
+          {
+            "read": "onlyHigh"
+          },
+          {
+            "filter": [
+              {
+                "read": "items"
+              },
+              "x",
+              {
+                "ge": [
+                  {
+                    "member": [
+                      {
+                        "local": "x"
+                      },
+                      "price"
+                    ]
+                  },
+                  {
+                    "number": 40
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "read": "items"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "const",
+      "name": "total",
+      "init": {
+        "sum": [
+          {
+            "read": "visible"
+          },
+          "x",
+          {
+            "add": [
+              {
+                "mul": [
+                  {
+                    "member": [
+                      {
+                        "local": "x"
+                      },
+                      "price"
+                    ]
+                  },
+                  {
+                    "member": [
+                      {
+                        "local": "x"
+                      },
+                      "qty"
+                    ]
+                  }
+                ]
+              },
+              {
+                "read": "tax"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "root": {
+    "styled": {
+      "class": "flex-1 gap-3 bg-background p-4",
+      "host": {
+        "view": [
+          {
+            "styled": {
+              "class": "items-center gap-1",
+              "host": {
+                "view": [
+                  {
+                    "styled": {
+                      "class": "text-center text-xl font-bold",
+                      "host": {
+                        "text": [
+                          {
+                            "literal": "实验 16 · 200 行规模基准"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "styled": {
+                      "class": "text-sm text-muted-foreground",
+                      "host": {
+                        "text": [
+                          {
+                            "literal": "共 "
+                          },
+                          {
+                            "value": {
+                              "length": {
+                                "read": "visible"
+                              }
+                            }
+                          },
+                          {
+                            "literal": " 项 · 合计 ¥"
+                          },
+                          {
+                            "value": {
+                              "read": "total"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "styled": {
+              "class": "flex-row flex-wrap gap-2",
+              "host": {
+                "view": [
+                  {
+                    "button": {
+                      "title": [
+                        {
+                          "literal": "EditMid"
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "target": "items",
+                          "value": {
+                            "array": [
+                              {
+                                "spread": {
+                                  "slice": [
+                                    {
+                                      "read": "items"
+                                    },
+                                    {
+                                      "number": 0
+                                    },
+                                    {
+                                      "number": 100
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "object": [
+                                  {
+                                    "spread": {
+                                      "index": [
+                                        {
+                                          "read": "items"
+                                        },
+                                        {
+                                          "number": 100
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "key": "qty",
+                                    "value": {
+                                      "add": [
+                                        {
+                                          "member": [
+                                            {
+                                              "index": [
+                                                {
+                                                  "read": "items"
+                                                },
+                                                {
+                                                  "number": 100
+                                                }
+                                              ]
+                                            },
+                                            "qty"
+                                          ]
+                                        },
+                                        {
+                                          "number": 1
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "spread": {
+                                  "slice": [
+                                    {
+                                      "read": "items"
+                                    },
+                                    {
+                                      "number": 101
+                                    },
+                                    {
+                                      "length": {
+                                        "read": "items"
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "class": "rounded-lg bg-primary px-3 py-2"
+                    }
+                  },
+                  {
+                    "button": {
+                      "title": [
+                        {
+                          "literal": "Tax+1"
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "target": "tax",
+                          "value": {
+                            "increment": "tax"
+                          }
+                        }
+                      ],
+                      "class": "rounded-lg bg-primary px-3 py-2"
+                    }
+                  },
+                  {
+                    "button": {
+                      "title": [
+                        {
+                          "literal": "SwapEnds"
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "target": "items",
+                          "value": {
+                            "array": [
+                              {
+                                "index": [
+                                  {
+                                    "read": "items"
+                                  },
+                                  {
+                                    "sub": [
+                                      {
+                                        "length": {
+                                          "read": "items"
+                                        }
+                                      },
+                                      {
+                                        "number": 1
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "spread": {
+                                  "slice": [
+                                    {
+                                      "read": "items"
+                                    },
+                                    {
+                                      "number": 1
+                                    },
+                                    {
+                                      "sub": [
+                                        {
+                                          "length": {
+                                            "read": "items"
+                                          }
+                                        },
+                                        {
+                                          "number": 1
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "index": [
+                                  {
+                                    "read": "items"
+                                  },
+                                  {
+                                    "number": 0
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "class": "rounded-lg bg-primary px-3 py-2"
+                    }
+                  },
+                  {
+                    "button": {
+                      "title": [
+                        {
+                          "literal": "Prepend"
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "target": "items",
+                          "value": {
+                            "array": [
+                              {
+                                "object": [
+                                  {
+                                    "key": "id",
+                                    "value": {
+                                      "read": "nextId"
+                                    }
+                                  },
+                                  {
+                                    "key": "name",
+                                    "value": {
+                                      "add": [
+                                        {
+                                          "string": "Item "
+                                        },
+                                        {
+                                          "read": "nextId"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "key": "price",
+                                    "value": {
+                                      "number": 55
+                                    }
+                                  },
+                                  {
+                                    "key": "qty",
+                                    "value": {
+                                      "number": 1
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "spread": {
+                                  "read": "items"
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "target": "nextId",
+                          "value": {
+                            "increment": "nextId"
+                          }
+                        }
+                      ],
+                      "class": "rounded-lg bg-primary px-3 py-2"
+                    }
+                  },
+                  {
+                    "button": {
+                      "title": [
+                        {
+                          "literal": "Filter"
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "target": "onlyHigh",
+                          "value": {
+                            "not": {
+                              "read": "onlyHigh"
+                            }
+                          }
+                        }
+                      ],
+                      "class": "rounded-lg bg-primary px-3 py-2"
+                    }
+                  },
+                  {
+                    "button": {
+                      "title": [
+                        {
+                          "literal": "Clear"
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "target": "items",
+                          "value": {
+                            "array": []
+                          }
+                        }
+                      ],
+                      "class": "rounded-lg bg-primary px-3 py-2"
+                    }
+                  },
+                  {
+                    "button": {
+                      "title": [
+                        {
+                          "literal": "Rebuild"
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "target": "items",
+                          "value": {
+                            "map": [
+                              {
+                                "range": {
+                                  "number": 200
+                                }
+                              },
+                              "id",
+                              {
+                                "object": [
+                                  {
+                                    "key": "id",
+                                    "value": {
+                                      "local": "id"
+                                    }
+                                  },
+                                  {
+                                    "key": "name",
+                                    "value": {
+                                      "add": [
+                                        {
+                                          "string": "Item "
+                                        },
+                                        {
+                                          "local": "id"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "key": "price",
+                                    "value": {
+                                      "add": [
+                                        {
+                                          "number": 10
+                                        },
+                                        {
+                                          "rem": [
+                                            {
+                                              "local": "id"
+                                            },
+                                            {
+                                              "number": 50
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "key": "qty",
+                                    "value": {
+                                      "number": 1
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "class": "rounded-lg bg-primary px-3 py-2"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "for": {
+              "params": [
+                "item",
+                "i"
+              ],
+              "source": {
+                "read": "visible"
+              },
+              "by": "id",
+              "body": [
+                {
+                  "instance": {
+                    "tag": "scale-row",
+                    "props": {
+                      "item": {
+                        "read": "item"
+                      },
+                      "pos": {
+                        "read": "i"
+                      },
+                      "tax": {
+                        "read": "tax"
+                      },
+                      "currency": {
+                        "string": "¥"
+                      }
+                    },
+                    "events": {
+                      "onInc": [
+                        {
+                          "target": "items",
+                          "value": {
+                            "map": [
+                              {
+                                "read": "items"
+                              },
+                              "x",
+                              {
+                                "cond": [
+                                  {
+                                    "eq": [
+                                      {
+                                        "member": [
+                                          {
+                                            "local": "x"
+                                          },
+                                          "id"
+                                        ]
+                                      },
+                                      {
+                                        "member": [
+                                          {
+                                            "read": "item"
+                                          },
+                                          "id"
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "object": [
+                                      {
+                                        "spread": {
+                                          "local": "x"
+                                        }
+                                      },
+                                      {
+                                        "key": "qty",
+                                        "value": {
+                                          "add": [
+                                            {
+                                              "member": [
+                                                {
+                                                  "local": "x"
+                                                },
+                                                "qty"
+                                              ]
+                                            },
+                                            {
+                                              "number": 1
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "local": "x"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "onRemove": [
+                        {
+                          "target": "items",
+                          "value": {
+                            "filter": [
+                              {
+                                "read": "items"
+                              },
+                              "x",
+                              {
+                                "ne": [
+                                  {
+                                    "member": [
+                                      {
+                                        "local": "x"
+                                      },
+                                      "id"
+                                    ]
+                                  },
+                                  {
+                                    "member": [
+                                      {
+                                        "read": "item"
+                                      },
+                                      "id"
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "modules": {
+    "scale-row": {
+      "declarations": [
+        {
+          "kind": "let",
+          "name": "edits",
+          "init": {
+            "number": 0
+          }
+        },
+        {
+          "kind": "const",
+          "name": "subtotal",
+          "init": {
+            "mul": [
+              {
+                "member": [
+                  {
+                    "input": [
+                      "item"
+                    ]
+                  },
+                  "price"
+                ]
+              },
+              {
+                "member": [
+                  {
+                    "input": [
+                      "item"
+                    ]
+                  },
+                  "qty"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "kind": "const",
+          "name": "net",
+          "init": {
+            "add": [
+              {
+                "read": "subtotal"
+              },
+              {
+                "input": [
+                  "tax"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "root": {
+        "styled": {
+          "class": "flex-row items-center gap-2 rounded-xl bg-card p-3",
+          "host": {
+            "view": [
+              {
+                "styled": {
+                  "class": "w-10 font-bold",
+                  "host": {
+                    "text": [
+                      {
+                        "literal": "#"
+                      },
+                      {
+                        "value": {
+                          "add": [
+                            {
+                              "input": [
+                                "pos"
+                              ]
+                            },
+                            {
+                              "number": 1
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "styled": {
+                  "class": "flex-1",
+                  "host": {
+                    "view": [
+                      {
+                        "styled": {
+                          "class": "font-bold",
+                          "host": {
+                            "text": [
+                              {
+                                "value": {
+                                  "member": [
+                                    {
+                                      "input": [
+                                        "item"
+                                      ]
+                                    },
+                                    "name"
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "styled": {
+                          "class": "text-sm text-muted-foreground",
+                          "host": {
+                            "text": [
+                              {
+                                "literal": "改 "
+                              },
+                              {
+                                "value": {
+                                  "read": "edits"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "styled": {
+                  "class": "font-bold",
+                  "host": {
+                    "text": [
+                      {
+                        "input": "currency"
+                      },
+                      {
+                        "value": {
+                          "read": "net"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "button": {
+                  "title": [
+                    {
+                      "literal": "+"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "target": "edits",
+                      "value": {
+                        "increment": "edits"
+                      }
+                    },
+                    {
+                      "call": "onInc"
+                    }
+                  ],
+                  "class": "rounded-lg bg-primary px-3 py-2"
+                }
+              },
+              {
+                "button": {
+                  "title": [
+                    {
+                      "literal": "✕"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "call": "onRemove"
+                    }
+                  ],
+                  "class": "rounded-lg bg-primary px-3 py-2"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
