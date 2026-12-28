@@ -86,3 +86,66 @@ export function reconcile(scope, slot, values, create, update, drop, dirty = 0) 
     }
   }
 }
+
+// Slots: parent, marker, rows (DOM order), map (key -> row).
+export function reconcileKeyed(scope, slot, values, keyFn, create, update, drop, move, first, dirty = 0) {
+  if (!Array.isArray(values)) throw new TypeError("<for> expects an array");
+  const parent = scope[slot];
+  const marker = scope[slot + 1];
+  const oldRows = scope[slot + 2];
+  const oldMap = scope[slot + 3] || (scope[slot + 3] = new Map());
+  const len = values.length;
+  const newKeys = new Array(len);
+  const nextMap = new Map();
+  for (let i = 0; i < len; i++) {
+    const k = keyFn(values[i]);
+    if (nextMap.has(k)) throw new Error("duplicate <for> key: " + String(k));
+    newKeys[i] = k;
+    nextMap.set(k, null);
+  }
+  const nextRows = new Array(len);
+  if (!oldRows.length) {
+    for (let i = 0; i < len; i++) {
+      const row = [scope, values[i], i];
+      create(row, parent, marker);
+      nextRows[i] = row;
+      nextMap.set(newKeys[i], row);
+    }
+    scope[slot + 2] = nextRows;
+    scope[slot + 3] = nextMap;
+    return;
+  }
+  const live = [];
+  for (const [k, row] of oldMap) {
+    if (nextMap.has(k)) live.push(row);
+    else drop(row);
+  }
+  const placed = new Set();
+  let anchor = marker;
+  let tail = live.length - 1;
+  for (let i = len - 1; i >= 0; i--) {
+    const k = newKeys[i];
+    const item = values[i];
+    let row = oldMap.get(k);
+    if (!row) {
+      row = [scope, item, i];
+      create(row, parent, anchor);
+    } else {
+      while (tail >= 0 && placed.has(live[tail])) tail--;
+      if (tail >= 0 && live[tail] === row) tail--;
+      else move(row, parent, anchor);
+      placed.add(row);
+      const itemChanged = !Object.is(row[1], item);
+      const indexChanged = row[2] !== i;
+      if (itemChanged) row[1] = item;
+      if (indexChanged) row[2] = i;
+      const bits = (dirty << 2) | (indexChanged ? 2 : 0) | (itemChanged ? 1 : 0);
+      if (bits && update) update(row, bits);
+    }
+    nextRows[i] = row;
+    nextMap.set(k, row);
+    anchor = first(row);
+  }
+  scope[slot + 2] = nextRows;
+  scope[slot + 3] = nextMap;
+}

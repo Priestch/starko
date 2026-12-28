@@ -259,6 +259,24 @@ function host(tag, ctx, root = false) {
     }
     const params = tag.body.params.map(identifier);
     if (params.length < 1 || params.length > 2) fail(tag, 'expected item and optional index');
+    if (version === 5 && tag.attributes.some(a => a.name === 'by')) {
+      const [source, byNode] = attributes(tag, 'of', 'by');
+      let by;
+      if (byNode.type === 'StringLiteral') {
+        if (!/^[A-Za-z_$][\w$]*$/.test(byNode.value)) fail(byNode, 'expected a simple key property name');
+        by = byNode.value;
+      } else if (byNode.type === 'ArrowFunctionExpression') {
+        if (byNode.params.length !== 1 || byNode.async || byNode.body.type === 'BlockStatement' ||
+            byNode.typeParameters || byNode.returnType) {
+          fail(byNode, 'expected item => key');
+        }
+        const param = identifier(byNode.params[0]);
+        by = [param, localize(expr(byNode.body, version), param)];
+      } else {
+        fail(byNode, 'expected by="field" or by=(item => key)');
+      }
+      return { for: { params, source: expr(source, version), by, body: branchBody() } };
+    }
     const [source] = attributes(tag, 'of');
     return { for: { params, source: expr(source, version), body: branchBody() } };
   }

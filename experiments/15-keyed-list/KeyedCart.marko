@@ -1,0 +1,43 @@
+<let/items=[
+  { id: "kb", name: "机械键盘", price: 399, qty: 1 },
+  { id: "mon", name: "显示器", price: 1299, qty: 2 },
+  { id: "pad", name: "鼠标垫", price: 49, qty: 1 }
+]/>
+<let/tax=10/>
+<const/total=sum(items, item => item.price * item.qty + tax)/>
+
+<View class="flex-1 justify-center gap-4 bg-background p-6">
+  <View class="items-center gap-1">
+    <Text class="text-center text-2xl font-bold">实验 15 · Keyed 列表与身份迁移</Text>
+    <Text class="text-sm text-muted-foreground">组件状态随 key 迁移，位置变更仅刷新下标</Text>
+  </View>
+
+  <View class="flex-row gap-2">
+    <Button class="flex-1 rounded-lg bg-primary px-3 py-2" onPress(){
+      items = [items[1], items[0], ...items.slice(2, items.length)]
+    }>Swap</Button>
+    <Button class="flex-1 rounded-lg bg-primary px-3 py-2" onPress(){
+      items = [{ id: "hub", name: "扩展坞", price: 199, qty: 1 }, ...items]
+    }>Prepend</Button>
+    <Button class="flex-1 rounded-lg bg-primary px-3 py-2" onPress(){
+      items = [items[2], items[1], items[0]]
+    }>Reverse</Button>
+    <Button class="flex-1 rounded-lg bg-primary px-3 py-2" onPress(){ tax++ }>Tax+1</Button>
+  </View>
+
+  <for|item, i| of=items by="id">
+    <keyed-item
+      item=item
+      pos=i
+      tax=tax
+      currency="¥"
+      onInc() { items = [...items.slice(0, i), { ...items[i], qty: items[i].qty + 1 }, ...items.slice(i + 1, items.length)] }
+      onRemove() { items = [...items.slice(0, i), ...items.slice(i + 1, items.length)] }
+    />
+  </for>
+
+  <View class="flex-row items-center justify-between rounded-xl bg-muted p-4">
+    <Text class="text-muted-foreground">共 ${items.length} 项</Text>
+    <Text class="text-xl font-bold">合计 ¥${total}</Text>
+  </View>
+</View>

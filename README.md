@@ -44,7 +44,7 @@ nsh test --release
 
 - [Marko 源码学习](MARKO-STUDY.md) 与 [Rust 编译实验](RUST-LAB.md)：从引用和绑定开始，跟踪一次点击如何到达原生节点。
 - [静态组件透传](experiments/05-static-forwarding/analysis.md)：在受限条件下，五层组件和直接写文本生成逐字节相同的 JS。
-- [动态组件](experiments/10-dynamic-components/Lifecycle.marko) 与 [购物车](experiments/11-shopping-cart/Cart.marko)：条件分支重新挂载会重置局部状态，列表按位置而非按 key 复用。
+- [动态组件](experiments/10-dynamic-components/Lifecycle.marko)、[购物车](experiments/11-shopping-cart/Cart.marko) 与 [组件化购物车](experiments/14-components/Cart.marko)：支持条件分支 `<else>`/`<else-if>`、多 props、零闭包回调、动态组件局部 `const`，以及 [按位切片](experiments/13-region-slicing/analysis.md) 和 [Keyed 列表](experiments/15-keyed-list/analysis.md)（`<for by=...>` 随 key 迁移组件状态，普通 `<for>` 按位置复用）。
 - [购物车三组对照](experiments/12-comparison/analysis.md)：比较 NSH Signal、Starko 和手写静态实现。Signal 仅用于独立对照组。工作量计数和产物体积不能代替耗时或内存测量。
 
 Starko 只支持 Marko 和 JavaScript 的一部分语法。完整的剪枝和表达式内联目前限于静态纯数值区域。

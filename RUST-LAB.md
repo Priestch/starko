@@ -321,10 +321,17 @@ local0_selected = scope[2] -> write0_6 ← 根部固定实例 Fixed（v3 静态�
 - **多 props 与零闭包事件回调**：静态字面量 props 直接折叠进文本/表达式；动态 props 分配独立输入槽并按位掩码独立刷新（`discount` 变化只更新 `net`，不重跑 `name` 与 `price × qty`）。事件属性 `onX() { ... }`、`input.onX()`、`onPress=input.onX` 在调用者环境中预绑定后直接内联到 `onPress`，跨任意组件嵌套深度通过 `outer(depth - owner_depth)` 寻址。
 - **动态组件局部 `const`**：依赖 `input` 的 `const`（如 `subtotal`、`net`）进入 `update{id}` 并做 `!Object.is` 门控；依赖局部 `let` 的 `const`（如 `touched = edits > 0`）生成每块独立 `flush{id}`。`nsh-marko-rt.js` 的 `flush()` 增加 `!scope.length` 守卫，确保同微任务内回调删行后不会访问已清空的 `scope`。
 
+## 16. 实验 15：Keyed `<for by=...>` 与组件身份迁移
+
+`experiments/15-keyed-list/` 补齐了 `<for|item, i| of=items by="id">` 与 `by=(item => key)`：
+
+- **4 槽区域与动态 `index` 位掩码**：keyed `<for>` 在父块分配 4 槽（增加 `Map<key, row>`），行内位掩码为 bit 0 (`item`)、bit 1 (`index`)、bit `2..=30` (`captures`)。删行或前置插入时，`item` 未变的存活行只触发读 `index` 的 writer（`dirty & 2`），不重跑 `name` 或价格计算。
+- **倒序最小移动与 `move{id}` / `first{id}`**：`reconcileKeyed` 先校验无重复 key、清理失效行，再从尾到头比对运行指针与 `anchor`，仅对真正错位的行调用生成的 `move{id}`（内部复用 NSH 单条 `insert(parent, node, before)` 搬移）。`Native.test.tsx` 与 `workload.test.tsx` 验证了组件局部 `edits` 随 `id` 迁移，且 `Swap`（5 mountItems / 1 layout）与 `Reverse`（6 mountItems / 1 layout）的宿主提交项与 NSH `Each key={r => r.id}` 完全一致。
+
 ## 手写解析器边界与后续问题
 
 这是手写的教学子集，不是完整 Marko 或 JS 解析器。当前要求单个宿主根；`View`、`Text` 支持可选的双引号常量 class；Button 使用 `title=... onPress() { ... }` 的顺序。支持 ASCII 标识符、整数、布尔值、无转义的双引号字符串、数组、展开、`.length`、两个整数参数的 `.slice`、部分运算符和赋值。复合属性表达式加括号。`++` 用于数值计数器。遇到不支持的语法先补测试，不要把原文直接拼回 JS。
 
 后续值得推进的方向：
-1. **Keyed `<for>` 列表（`by=`）与组件身份迁移**：当前列表按位置复用，实验 10/13/14 的行级组件状态都绑定在下标位置；支持 `by=` 后可让组件状态随数据身份迁移。
-2. **工程化收口（统一 Starko CLI）**：将 `official.mjs` + Rust 后端收口为统一 CLI，支持直接编译 `.marko` 到文件、`--check` 与目录构建。
+1. **工程化收口（统一 Starko CLI）**：将 `official.mjs` + Rust 后端收口为统一 CLI，支持直接编译 `.marko` 到文件、`--check` 与目录构建。
+2. **NSH 引擎原语边界**：在不改引擎的前提下，实验 12 与实验 15 均已证实单次文本更新的 6x ops 差值来自 `nsh:rt` 0.11 缺少静态 `setText` 导出。

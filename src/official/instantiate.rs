@@ -41,20 +41,20 @@ impl Lexical {
     }
 
     fn expr(&self, n: &Expression) -> Result<Expr> {
-        self.expr_scoped(n, false)
+        self.expr_scoped(n, None)
     }
 
-    fn expr_scoped(&self, n: &Expression, in_sum: bool) -> Result<Expr> {
+    fn expr_scoped(&self, n: &Expression, local_param: Option<&str>) -> Result<Expr> {
         use Expression::*;
-        let sub = |n| self.expr_scoped(n, in_sum).map(Box::new);
-        let plain = |n| self.expr_scoped(n, in_sum);
+        let sub = |n| self.expr_scoped(n, local_param).map(Box::new);
+        let plain = |n| self.expr_scoped(n, local_param);
         Ok(match n {
             Read(name) => Expr::Read(self.resolve(name)?),
             Number(n) => Expr::Number(*n),
             Add(l, r) => Expr::Binary("+", sub(l)?, sub(r)?),
             Sub(l, r) => Expr::Binary("-", sub(l)?, sub(r)?),
             Mul(l, r) => Expr::Binary("*", sub(l)?, sub(r)?),
-            Local(name) if in_sum => Expr::Local(name.clone()),
+            Local(name) if local_param == Some(name.as_str()) => Expr::Local(name.clone()),
             Local(name) => return Err(format!("`{name}` is not bound here")),
             Input(chain) => {
                 if self.version < 5 {
@@ -107,7 +107,7 @@ impl Lexical {
                     .iter()
                     .map(|item| match item {
                         Spread(x) => Ok(Expr::Spread(sub(x)?)),
-                        other => self.expr_scoped(other, in_sum),
+                        other => self.expr_scoped(other, local_param),
                     })
                     .collect::<Result<_>>()?,
             ),
@@ -126,7 +126,11 @@ impl Lexical {
                     })
                     .collect::<Result<_>>()?,
             ),
-            Sum(a, p, b) => Expr::Sum(sub(a)?, p.clone(), Box::new(self.expr_scoped(b, true)?)),
+            Sum(a, p, b) => Expr::Sum(
+                sub(a)?,
+                p.clone(),
+                Box::new(self.expr_scoped(b, Some(p.as_str()))?),
+            ),
         })
     }
 
@@ -581,13 +585,34 @@ impl Expansion {
             Host::For {
                 params,
                 source,
+                by,
                 body,
             } => {
                 if !(1..=2).contains(&params.len()) || body.is_empty() {
                     return Err("for requires item, optional index and a body".into());
                 }
-                // Resolve `of` in the caller before shadowing any name in the body.
+                // Resolve `of` and `by` in the caller before shadowing any name in the body.
                 let source = env.expr(source)?;
+                let by = match by {
+                    None => None,
+                    Some(_) if doc.version < 5 => {
+                        return Err("keyed <for by=...> requires syntax version 5".into());
+                    }
+                    Some(KeyBy::Field(field)) => {
+                        validate_name(field)?;
+                        Some((
+                            "__k".into(),
+                            Expr::Member(Box::new(Expr::Local("__k".into())), field.clone()),
+                        ))
+                    }
+                    Some(KeyBy::Fn(param, key_expr)) => {
+                        validate_name(param)?;
+                        Some((
+                            param.clone(),
+                            env.expr_scoped(key_expr, Some(param.as_str()))?,
+                        ))
+                    }
+                };
                 let mut child = Lexical {
                     dynamic: true,
                     ..env.clone()
@@ -610,7 +635,12 @@ impl Expansion {
                     child.names.insert(name.clone(), fresh.clone());
                     locals.push(fresh);
                 }
-                Node::For(locals, source, self.children(doc, body, &child)?)
+                Node::For {
+                    params: locals,
+                    source,
+                    by,
+                    body: self.children(doc, body, &child)?,
+                }
             }
         })
     }
@@ -624,7 +654,7 @@ pub(super) fn expand(doc: &Document) -> Result<Template> {
     };
     expansion.declare(&mut root, &doc.declarations, None)?;
     let root = expansion.node(doc, &doc.root, &root)?;
-    if matches!(root, Node::If(..) | Node::For(..)) {
+    if matches!(root, Node::If(..) | Node::Switch(..) | Node::For { .. }) {
         return Err("a region requires a host root".into());
     }
     Ok(Template {

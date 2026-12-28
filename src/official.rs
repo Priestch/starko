@@ -131,8 +131,17 @@ enum Host {
     For {
         params: Vec<String>,
         source: Expression,
+        #[serde(default)]
+        by: Option<KeyBy>,
         body: Vec<Self>,
     },
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum KeyBy {
+    Field(String),
+    Fn(String, Expression),
 }
 
 #[derive(Deserialize)]

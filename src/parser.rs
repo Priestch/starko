@@ -29,7 +29,12 @@ pub enum Node {
     Button(Option<String>, Vec<Expr>, Vec<Action>),
     If(Expr, Vec<Node>),
     Switch(Vec<(Option<Expr>, Vec<Node>)>),
-    For(Vec<String>, Expr, Vec<Node>),
+    For {
+        params: Vec<String>,
+        source: Expr,
+        by: Option<(String, Expr)>,
+        body: Vec<Node>,
+    },
     // A dynamic component instance: private declarations plus its root host,
     // bound to the enclosing block's per-row scope by ir::lower.
     Component {
@@ -275,7 +280,7 @@ impl Parser<'_> {
             self.expect(">")?;
         }
         let root = self.node()?;
-        if matches!(root, Node::If(..) | Node::For(..)) || !self.rest.trim().is_empty() {
+        if matches!(root, Node::If(..) | Node::For { .. }) || !self.rest.trim().is_empty() {
             return Err("expected one host root".into());
         }
         Ok(Template { declarations, root })
@@ -347,7 +352,12 @@ impl Parser<'_> {
                 self.expect("=")?;
                 let array = self.atom()?;
                 self.expect(">")?;
-                Ok(Node::For(params, array, self.children(&tag)?))
+                Ok(Node::For {
+                    params,
+                    source: array,
+                    by: None,
+                    body: self.children(&tag)?,
+                })
             }
             _ => Err(format!("unsupported tag <{tag}>")),
         }

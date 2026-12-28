@@ -1321,6 +1321,116 @@ fn v14_rejects_missing_props_callbacks_const_writes_and_invalid_else() {
 }
 
 #[test]
+fn v15_keyed_for_slices_item_index_and_captures_separately() {
+    use serde_json::json;
+    let doc = json!({
+        "version": 5,
+        "declarations": [
+            {"kind": "let", "name": "items", "init": {"array": []}},
+            {"kind": "let", "name": "tax", "init": {"number": 10}}
+        ],
+        "root": {"view": [
+            {"for": {
+                "params": ["item", "i"],
+                "source": {"read": "items"},
+                "by": "id",
+                "body": [
+                    {"view": [
+                        {"text": [{"value": {"read": "i"}}]},
+                        {"text": [{"value": {"member": [{"read": "item"}, "name"]}}]},
+                        {"text": [{"value": {"add": [{"member": [{"read": "item"}, "price"]}, {"read": "tax"}]}}]}
+                    ]}
+                ]
+            }}
+        ]}
+    });
+    let p = lower(crate::official::decode(&doc.to_string()).unwrap()).unwrap();
+    assert!(p.blocks[1].keyed);
+    assert_eq!(p.blocks[0].slots, 7); // items (0), tax (1), region (2..6), dirty_slot (6)
+    let js = p.emit();
+    assert!(js.contains("reconcileKeyed(scope, 2, scope[0], (__k) => (__k).id, create1, update1, drop1, move1, first1, dirty);"));
+    // bit 1 = item, bit 2 = index, bit 4 = tax -> possible_bits = 7.
+    assert!(js.contains("if (dirty & 2) write1_0(scope);"));
+    assert!(js.contains("if (dirty & 1) write1_1(scope);"));
+    assert!(js.contains("if (dirty & 5) write1_2(scope);"));
+    assert!(js.contains("function move1(scope, parent, before)"));
+    assert!(js.contains("function first1(scope) {\n  return scope[3];\n}"));
+}
+
+#[test]
+fn v15_keyed_for_by_arrow_and_nested_top_level_if() {
+    use serde_json::json;
+    let doc = json!({
+        "version": 5,
+        "declarations": [
+            {"kind": "let", "name": "items", "init": {"array": []}},
+            {"kind": "let", "name": "show", "init": {"bool": true}}
+        ],
+        "root": {"view": [
+            {"for": {
+                "params": ["x"],
+                "source": {"read": "items"},
+                "by": ["x", {"member": [{"local": "x"}, "id"]}],
+                "body": [
+                    {"if": {
+                        "test": {"read": "show"},
+                        "body": [{"text": [{"value": {"member": [{"read": "x"}, "name"]}}]}]
+                    }}
+                ]
+            }}
+        ]}
+    });
+    let p = lower(crate::official::decode(&doc.to_string()).unwrap()).unwrap();
+    let js = p.emit();
+    assert!(js.contains("reconcileKeyed(scope, 2, scope[0], (x) => (x).id, create1, update1, drop1, move1, first1, dirty);"));
+    assert!(js.contains("function move2(scope, parent, before)"));
+    assert!(js.contains("function first2(scope)"));
+    assert!(js.contains("for (const row of scope[5]) move2(row, parent, before);"));
+}
+
+#[test]
+fn v15_keyed_for_item_only_writer_guards_against_index_change() {
+    use serde_json::json;
+    let doc = json!({
+        "version": 5,
+        "declarations": [{"kind": "let", "name": "items", "init": {"array": []}}],
+        "root": {"view": [
+            {"for": {
+                "params": ["item"],
+                "source": {"read": "items"},
+                "by": "id",
+                "body": [{"text": [{"value": {"member": [{"read": "item"}, "name"]}}]}]
+            }}
+        ]}
+    });
+    let p = lower(crate::official::decode(&doc.to_string()).unwrap()).unwrap();
+    let js = p.emit();
+    assert!(js.contains("function update1(scope, dirty) {\n  if (dirty & 1) write1_0(scope);\n}"));
+}
+
+#[test]
+fn v15_keyed_for_rejects_v4_and_invalid_key_local() {
+    use serde_json::json;
+    let compile =
+        |doc: serde_json::Value| crate::official::decode(&doc.to_string()).and_then(lower);
+    let err_v4 = compile(json!({
+        "version": 4,
+        "declarations": [{"kind": "let", "name": "items", "init": {"array": []}}],
+        "root": {"view": [{"for": {"params": ["x"], "source": {"read": "items"}, "by": "id", "body": [{"text": [{"literal": "a"}]}]}}]}
+    }))
+    .unwrap_err();
+    assert!(err_v4.contains("requires syntax version 5"), "{err_v4}");
+
+    let err_local = compile(json!({
+        "version": 5,
+        "declarations": [{"kind": "let", "name": "items", "init": {"array": []}}],
+        "root": {"view": [{"for": {"params": ["x"], "source": {"read": "items"}, "by": ["a", {"local": "b"}], "body": [{"text": [{"literal": "a"}]}]}}]}
+    }))
+    .unwrap_err();
+    assert!(err_local.contains("not bound here"), "{err_local}");
+}
+
+#[test]
 fn generated_entries_match_sources() {
     for (src, js) in [
         (

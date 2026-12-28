@@ -104,6 +104,12 @@ v4 新增：对象字面量与对象展开、`a.b` / `a[i]`、表达式边界的
 
 v5 在保持 v1–v4 逐字节兼容的前提下新增：`<else-if>`/`<else>`（单 `region` 锚点 + `choose` 切换）、组件多 props（字面量折叠、动态属性按位掩码独立刷新）、零参数事件回调（`onX() {}`、`input.onX()`、`onPress=input.onX` 编译期按调用环境内联）、动态组件局部 `const`（输入派生走 `update{id}`，局部 `let` 派生走 `flush{id}`，`flush()` 对已清空 `scope` 做 `!scope.length` 短路）。不支持带参回调或组件 `children` 内容。
 
+## 实验 15：Keyed `<for by=...>` 与组件身份迁移
+
+`D=experiments/15-keyed-list`，依赖与 09 相同。`node "$D/build.mjs" --check` 校验 `KeyedCart`；`node --test "$D/frontend.test.mjs"` 验证 `by="id"` / `by=(x => key)` 规范化；`node "$D/observe.mjs"` 统计 JS 侧 `move`/`update`/`writeText` 次数并检验重复 key 报错；`nsh test "$D/Native.test.tsx" "$D/workload.test.tsx" --release` 验证身份迁移及与 `SignalKeyed.tsx` 的行为等价性与 workCounts。
+
+v5 keyed `<for>` 在父块分配 4 槽，使用 `reconcileKeyed`（倒序锚点最小移动 + `move{id}`/`first{id}`），行内位掩码为 bit 0 (`item`)、bit 1 (`index`)、bit `2..=30` (`captures`)。未设 `by=` 的 `<for>` 仍保持 3 槽与零 Map 开销。
+
 ## 编译与更新路径
 
 - `Counter.marko` → `App.js` → `App.tsx` 的副作用导入；`ControlFlow.marko` → `ControlFlow.js` 由测试单独 `open`，不要同时挂载两个示例。生成物不手改。保留 Counter 的单一文本更新场景，避免结构增删影响基线。

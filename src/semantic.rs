@@ -100,7 +100,7 @@ fn check_section(node: &Node) -> Result<()> {
         {
             Ok(())
         }
-        Node::If(..) | Node::Switch(..) | Node::For(..) | Node::Component { .. } => {
+        Node::If(..) | Node::Switch(..) | Node::For { .. } | Node::Component { .. } => {
             Err("--semantic requires a static section; if/for are not supported".into())
         }
         _ => Err(NUMERIC_ERROR.into()),
@@ -234,7 +234,7 @@ impl Plan {
                 }
                 self.handlers.push(events);
             }
-            Node::If(..) | Node::Switch(..) | Node::For(..) | Node::Component { .. } => {
+            Node::If(..) | Node::Switch(..) | Node::For { .. } | Node::Component { .. } => {
                 return Err(
                     "--semantic requires a static section; if/for are not supported".into(),
                 );

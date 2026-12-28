@@ -92,6 +92,7 @@ pub struct DerivedSlot {
 pub struct Block {
     pub depth: usize,
     pub conditional: bool,
+    pub keyed: bool,
     pub slots: usize,
     pub temps: usize,
     pub mount: Vec<Op>,
@@ -146,6 +147,7 @@ pub enum Target {
         slot: usize,
         child: usize,
         source: Value,
+        key: Option<(String, Value)>,
         conditional: bool,
         dirty_slot: Option<usize>,
     },
@@ -298,14 +300,33 @@ impl Program {
                 .any(|d| d.reads.iter().any(|&s| self.local_dep(id, s)))
     }
 
+    pub fn max_captures(&self, id: usize) -> usize {
+        if self.blocks[id].keyed {
+            MAX_MASK_CAPTURES - 1
+        } else {
+            MAX_MASK_CAPTURES
+        }
+    }
+
     pub fn block_fine(&self, id: usize) -> bool {
-        self.blocks[id].captures.len() <= MAX_MASK_CAPTURES
+        self.blocks[id].captures.len() <= self.max_captures(id)
+    }
+
+    fn capture_shift(&self, id: usize) -> u32 {
+        if self.blocks[id].keyed { 2 } else { 1 }
     }
 
     pub fn possible_bits(&self, id: usize) -> u32 {
-        let item_bit = if self.blocks[id].conditional { 0 } else { 1 };
-        let cap_bits = ((1u32 << self.blocks[id].captures.len()) - 1) << 1;
-        item_bit | cap_bits
+        let shift = self.capture_shift(id);
+        let local_bits = if self.blocks[id].conditional {
+            0
+        } else if self.blocks[id].keyed {
+            3
+        } else {
+            1
+        };
+        let cap_bits = ((1u32 << self.blocks[id].captures.len()) - 1) << shift;
+        local_bits | cap_bits
     }
 
     pub fn capture_bit(&self, child: usize, slot: Slot) -> Option<u32> {
@@ -321,13 +342,15 @@ impl Program {
 
     pub fn slot_mask(&self, id: usize, slot: Slot) -> u32 {
         if slot.block != id {
-            return self.capture_bit(id, slot).map_or(0, |b| b << 1);
+            return self
+                .capture_bit(id, slot)
+                .map_or(0, |b| b << self.capture_shift(id));
         }
         if slot.index == 1 {
             return if self.blocks[id].conditional { 0 } else { 1 };
         }
         if slot.index == 2 {
-            return 0;
+            return if self.blocks[id].keyed { 2 } else { 0 };
         }
         if let Some((_, _, reads)) = self.blocks[id]
             .inputs
@@ -387,7 +410,7 @@ impl Program {
                 let needs_slot = match &self.blocks[id].writers[w_idx].target {
                     Target::Region { child, .. } => {
                         let caps = &self.blocks[*child].captures;
-                        if caps.is_empty() || caps.len() > MAX_MASK_CAPTURES {
+                        if caps.is_empty() || caps.len() > self.max_captures(*child) {
                             false
                         } else if id == 0 {
                             caps.len() > 1 || self.blocks[0].writers[w_idx].reads != *caps
@@ -528,12 +551,15 @@ impl Program {
                 self.blocks[id].mount.push(Op::Insert(parent, host));
             }
             Node::If(test, children) => {
-                self.region(id, parent, env, events, vec![], test, children)?
+                self.region(id, parent, env, events, vec![], test, None, children)?
             }
             Node::Switch(branches) => self.switch(id, parent, env, events, branches)?,
-            Node::For(params, source, children) => {
-                self.region(id, parent, env, events, params, source, children)?
-            }
+            Node::For {
+                params,
+                source,
+                by,
+                body,
+            } => self.region(id, parent, env, events, params, source, by, body)?,
             Node::Component {
                 decls,
                 inputs,
@@ -633,10 +659,12 @@ impl Program {
         events: &BTreeMap<String, Vec<(SetterId, Value)>>,
         params: Vec<String>,
         source: Expr,
+        by: Option<(String, Expr)>,
         children: Vec<Node>,
     ) -> Result<()> {
         let child = self.blocks.len();
         let conditional = params.is_empty();
+        let keyed = by.is_some();
         let mut local = env.clone();
         for (i, name) in params.into_iter().enumerate() {
             let prev = local.insert(
@@ -657,6 +685,7 @@ impl Program {
         self.blocks.push(Block {
             depth: self.blocks[id].depth + 1,
             conditional,
+            keyed,
             slots: 3,
             ..Block::default()
         });
@@ -665,8 +694,11 @@ impl Program {
         }
         let mut reads = self.blocks[child].captures.clone();
         let source = bind(source, env, &mut reads)?;
+        let key = by
+            .map(|(param, expr)| Ok::<_, String>((param, bind(expr, env, &mut reads)?)))
+            .transpose()?;
         let block = &mut self.blocks[id];
-        let slot = block.alloc(3);
+        let slot = block.alloc(if keyed { 4 } else { 3 });
         block.mount.push(Op::Region(parent, slot, child));
         block.writer(
             id,
@@ -675,6 +707,7 @@ impl Program {
                 slot,
                 child,
                 source,
+                key,
                 conditional,
                 dirty_slot: None,
             },
@@ -758,8 +791,12 @@ impl Program {
         }
         for (id, block) in self.blocks.iter().enumerate() {
             println!(
-                "\nblock {id}: {} slots, {} temps, captures {:?}, dirty_inits {:?}",
-                block.slots, block.temps, block.captures, block.dirty_inits
+                "\nblock {id}{}: {} slots, {} temps, captures {:?}, dirty_inits {:?}",
+                if block.keyed { " (keyed)" } else { "" },
+                block.slots,
+                block.temps,
+                block.captures,
+                block.dirty_inits
             );
             if id > 0 {
                 if self.block_fine(id) {
