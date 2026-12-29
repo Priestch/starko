@@ -1,0 +1,6 @@
+/dist/
+/.marko-run/
+/.markopress/*
+!/.markopress/config.ts
+/public/_markopress/
+/marko.json
