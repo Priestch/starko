@@ -35,24 +35,28 @@ The experiments explore where that trade-off pays off and what still needs to ha
 
 ## Quick start
 
-Version `0.1.0` is a source preview, not a published npm package. From the repository root, use Node.js 24+, a Rust toolchain supporting edition 2024, and the NSH CLI (tested with `0.11.1`).
+Version `0.1.0` is a source preview, not a published npm package. From the repository root, use Node.js 24.2+, a Rust toolchain supporting edition 2024, and the NSH CLI (tested with `0.11.1`).
 
 ```sh
 npm ci
 npm ci --prefix experiments/04-official-ast-nsh --ignore-scripts
 cargo build --locked
+npm link
+starko --version
 ```
+
+`npm link` adds the `starko` command to npm’s global bin directory and points it at this checkout. Keep the checkout in place and make sure that directory is on your `PATH`. You should see `starko 0.1.0`. If you prefer not to install a global command, use `./starko.mjs` instead of `starko` from the repository root.
 
 To see what the compiler generates, print the JavaScript for the counter:
 
 ```sh
-node starko.mjs inspect js Counter.marko
+starko inspect js Counter.marko
 ```
 
 To run an interactive example on Linux, start the shopping cart:
 
 ```sh
-node starko.mjs dev experiments/14-components/Cart.marko -- --target linux --offline
+starko dev experiments/14-components/Cart.marko -- --target linux --offline
 ```
 
 Change a quantity and watch the totals update. The dev command also watches the entry template and `tags/*.marko` components, recompiling them when you save.
@@ -60,23 +64,23 @@ Change a quantity and watch the totals update. The dev command also watches the 
 ### CLI reference
 
 ```sh
-node starko.mjs --version
+starko --version
 
 # Inspect the parsed template, intermediate representation, and update plan
-node starko.mjs inspect syntax Counter.marko
-node starko.mjs inspect ir experiments/14-components/Cart.marko
-node starko.mjs inspect plan experiments/14-components/Cart.marko
+starko inspect syntax Counter.marko
+starko inspect ir experiments/14-components/Cart.marko
+starko inspect plan experiments/14-components/Cart.marko
 
 # Compile a file, compile a directory, or watch for changes
-node starko.mjs build experiments/14-components/Cart.marko
-node starko.mjs build path/to/src --out-dir dist/
-node starko.mjs build path/to/App.marko --watch
+starko build experiments/14-components/Cart.marko
+starko build path/to/src --out-dir dist/
+starko build path/to/App.marko --watch
 
 # Check generated JavaScript and syntax snapshots against their sources
-node starko.mjs check experiments/14-components experiments/15-keyed-list experiments/16-scale-benchmark --emit-syntax
+starko check experiments/14-components experiments/15-keyed-list experiments/16-scale-benchmark --emit-syntax
 
 # Produce a release bundle (bundle.js and bundle.nshc)
-node starko.mjs bundle experiments/14-components/Cart.marko -- --release --out .nsh/out
+starko bundle experiments/14-components/Cart.marko -- --release --out .nsh/out
 ```
 
 [The CLI](starko.mjs) rebuilds `target/debug/starko` when the Cargo manifest, lockfile, or Rust sources change. Set `STARKO_BIN` to use a different binary. [official.mjs](official.mjs) is a compatibility wrapper. Running `cargo run -- --ast <file.marko>` directly uses the earlier handwritten parser instead of the official Marko frontend.
