@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Starko — Native UI with Marko</title>
+  <meta name="description" content="Write native UIs in Marko. Starko compiles templates to JavaScript for NSH, without runtime dependency tracking.">
+  <link rel="stylesheet" href="./home.css">
+</head>
+<body>
+  <header>
+    <strong><span class="symbol" aria-hidden="true">✳</span> Starko</strong>
+    <nav><a href="./start">Guide</a><a href="./compiler">Compiler</a><a href="./benchmark">Benchmark</a></nav>
+  </header>
+  <main>
+    <section class="intro">
+      <p class="label">STARKO &nbsp; / &nbsp; SOURCE PREVIEW 0.1.0</p>
+      <h1>More compiler.<br><em>Less runtime.</em></h1>
+      <p>Write native UIs in Marko. Starko figures out what needs to update at compile time and generates JavaScript for NSH.</p>
+      <div class="actions"><a class="primary" href="./start">Get started ↗</a><a href="./compiler">How it works →</a></div>
+    </section>
+    <section class="demo" aria-label="Interactive counter illustration">
+      <div class="bar">Counter.marko <span>MARKO</span></div>
+      <pre><code><b>&lt;let/</b>count=<i>0</i><b>&gt;</b>
+
+<b>&lt;View&gt;</b>
+  <b>&lt;Text&gt;</b>Count: <mark>${'${count}'}</mark><b>&lt;/Text&gt;</b>
+  <b>&lt;Button</b> title=<i>"+1"</i>
+    onPress() { <mark>count++</mark> } <b>/&gt;</b>
+<b>&lt;/View&gt;</b></code></pre>
+      <let/count=0>
+      <div class="bar">Browser illustration <button id="reset" type="button" onClick() { count = 0 }>Reset ↺</button></div>
+      <div class="preview"><output aria-live="polite">Count: ${count}</output><button type="button" onClick() { count++ }>+1</button></div>
+      <p>Try +1. Only the label reads <code>count</code>, so Starko schedules a text update for that label.</p>
+    </section>
+  </main>
+  <footer><strong>What does it cost?</strong><p>On a 200-row list, Starko cut first-frame time from 22.5 to 14.2 ms, but nearly doubled the bytecode size.</p><a href="./benchmark">Read the benchmark →</a></footer>
+</body>
+</html>

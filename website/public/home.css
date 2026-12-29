@@ -1,0 +1,41 @@
+:root { --paper:#f8f7f1; --ink:#182521; --green:#007356; --rule:#c8cec6; --mint:#baffc8; }
+* { box-sizing:border-box }
+body { background:var(--paper); color:var(--ink); font:17px/1.55 system-ui,sans-serif; width:min(1160px,92%); margin:auto }
+header,nav,main,footer,.actions,.preview,.bar { display:flex; align-items:center; gap:28px }
+header,footer,.bar,main { justify-content:space-between }
+header { padding:22px 0; border-bottom:1px solid var(--rule) }
+header strong { font-size:27px; letter-spacing:-1.4px }
+.symbol,em,.label { color:var(--green); font-style:normal }
+a,button { color:inherit; font:600 15px system-ui; text-decoration:none; cursor:pointer }
+a:hover,button:hover { text-decoration:underline; text-underline-offset:4px }
+main { padding:clamp(48px,8vw,120px) 0; gap:5% }
+.intro { flex:1 }
+.label,.bar { font:600 12px/1.5 ui-monospace,monospace; letter-spacing:1px }
+h1 { font-size:clamp(48px,6.45vw,84px); letter-spacing:-.075em; line-height:1; margin:28px 0 }
+.intro>p:not(.label) { max-width:490px; font-size:clamp(18px,1.7vw,21px) }
+.actions { margin-top:36px; flex-wrap:wrap }
+.primary,.preview button { background:var(--ink); color:white; padding:15px 22px; border-radius:7px }
+.demo { width:43%; background:#142824; color:#f3f7ee; border-radius:16px; overflow:hidden; box-shadow:0 14px 30px #18392b18 }
+.bar { padding:14px 24px; border-bottom:1px solid #40534e; color:#ccddd6 }
+.bar span { font-size:10px }
+pre { margin:0; padding:24px; font:clamp(13px,1.2vw,16px)/1.65 monospace; overflow:auto; border-bottom:1px solid #40534e }
+b { color:#95dfc4; font-weight:400 }
+i { color:#f4c18d; font-style:normal }
+mark { color:var(--mint); background:#305543 }
+button { background:none; border:none; padding:0 }
+.preview { justify-content:center; margin:18px 24px; background:var(--mint); color:#142824; padding:24px; border-radius:8px; font:bold 20px monospace }
+.preview button { padding:10px 20px }
+.demo p { margin:16px 24px 24px; font-size:14px; color:#ceded7 }
+footer { padding:30px 0; border-top:1px solid var(--rule) }
+footer p { max-width:540px; margin:0 }
+footer a { color:var(--green); flex-shrink:0 }
+@media (max-width:850px) {
+  body { width:min(580px,100% - 32px) }
+  main,footer { flex-direction:column; align-items:start; gap:32px }
+  .demo { width:100% }
+  footer { gap:12px }
+  header,nav,.actions { gap:14px }
+  header { flex-wrap:wrap }
+  nav a { font-size:14px }
+  pre { padding:16px; font-size:clamp(11px,3.35vw,15px) }
+}
