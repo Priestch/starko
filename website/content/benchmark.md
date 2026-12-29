@@ -1,6 +1,6 @@
 ---
 title: The 200-row benchmark
-order: 3
+order: 4
 description: Compare startup, interaction time and release size for NSH signals and Starko.
 ---
 
@@ -35,9 +35,9 @@ After installing the compiler dependencies, run these commands from the reposito
 
 ```sh
 D=experiments/16-scale-benchmark
-node "$D/build.mjs" --check
+starko check "$D" --emit-syntax
 nsh test "$D/workload.test.tsx" --release
 node "$D/bench.mjs"
 ```
 
-The first command checks generated files. The second verifies the workload. The last runs the timing harness. See `analysis.md` in the experiment directory for the original measurements and caveats.
+The first command checks generated files. The second verifies the workload. The last runs the experiment’s standalone Node.js timing script, not a Starko subcommand. See `analysis.md` in the experiment directory for the original measurements and caveats.

@@ -1,6 +1,6 @@
 ---
 title: How updates work
-order: 2
+order: 3
 description: Follow a state change from a Marko template to a native text update.
 ---
 
@@ -11,10 +11,10 @@ In the counter, `count++` writes a value and `Count: ${count}` reads it. An NSH 
 The official Marko frontend parses the source. The Rust backend resolves each name to its declaration, allocates storage slots and works out which updates depend on each slot. You can inspect each step:
 
 ```sh
-node starko.mjs inspect syntax Counter.marko
-node starko.mjs inspect ir Counter.marko
-node starko.mjs inspect plan Counter.marko
-node starko.mjs inspect js Counter.marko
+starko inspect syntax Counter.marko
+starko inspect ir Counter.marko
+starko inspect plan Counter.marko
+starko inspect js Counter.marko
 ```
 
 ## Run the handler
